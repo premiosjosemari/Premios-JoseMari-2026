@@ -1120,17 +1120,76 @@ const CATEGORIAS_VOTACION = {
   { nombre: "El Enano", foto: "fotos/fervico.jpeg" }
 ],
 
-  // LOTE FINAL 2
-  "Huella Digital": [],
-  "Mensaje del año": [],
-  "Sticker del año": [],
-  "Outfit del año": [],
-  "Objeto del año": [],
-  "Mejor personaje fuera de CT del año": [],
-  "Enemigo del año": [],
-  "Palabra/Frase del año": [],
-  "Mote del año": [],
-  "Broma del año": [],
+    // LOTE FINAL 2
+"Huella Digital": [
+  { nombre: "Que es lo que tienes yo no se", video: "fotos/huella digital/marioylab2.mp4", poster: "fotos/huella digital/marioylab2.jpeg" },
+  { nombre: "Fer bollycao", foto: "fotos/huella digital/fer.jpeg" },
+  { nombre: "Disney +", foto: "fotos/huella digital/marioylab1.jpeg" },
+  { nombre: "DJ Rulas", foto: "fotos/huella digital/rulas.jpeg" }
+],
+
+"Mensaje del año": [
+  { nombre: "Corto pero intenso (Lucia)", foto: "fotos/mensaje/lucia.jpeg" },
+  { nombre: "TecladoPro (Dario)", foto: "fotos/mensaje/darioyhugo.jpeg" },
+  { nombre: "Desayuno o merienda (Gamepro)", foto: "fotos/mensaje/hugo.jpeg" },
+  { nombre: "FactouPro (Ines y Gamepro)", foto: "fotos/mensaje/hugo2.jpeg" }
+],
+
+"Sticker del año": [
+  { nombre: "No Mas Tequila Por Favor", foto: "fotos/sticker/labrada.jpeg" },
+  { nombre: "Poru Israelita", foto: "fotos/sticker/poru.jpeg" },
+  { nombre: "Zipi Zape", foto: "fotos/sticker/hugo.jpeg" },
+  { nombre: "Fer free compresas", foto: "fotos/sticker/fer.jpeg" }
+],
+
+"Outfit del año": [
+  { nombre: "Los Popeyeros", foto: "fotos/outfit/popeyes.jpeg" },
+  { nombre: "Ivanpe Electricista", foto: "fotos/outfit/ivanpe.jpeg" },
+  { nombre: "El Abuelo Paco", foto: "fotos/outfit/poru.jpeg" },
+  { nombre: "Los Renos", foto: "fotos/outfit/daniylabrada.jpeg" }
+],
+
+"Objeto del año": [
+  { nombre: "Mesa de Mezclas de DJ Sistema", foto: "fotos/objeto/mesa.jpeg" },
+  { nombre: "Mechero de Gamepro", foto: "fotos/objeto/mechero.jpeg" },
+  { nombre: "Balon de Canarias", foto: "fotos/objeto/balon.jpeg" },
+  { nombre: "Manolo-Pinto (Alienigena)", foto: "fotos/objeto/manolo.jpeg" }
+],
+
+"Mejor personaje fuera de CT del año": [
+  { nombre: "Luisli", foto: "fotos/perosnajes/luisli.jpeg" },
+  { nombre: "Diego", foto: "fotos/perosnajes/diego.jpeg" },
+  { nombre: "Angel Madrid (Simba)", foto: "fotos/perosnajes/angel.jpeg" },
+  { nombre: "Carmen López", foto: "fotos/perosnajes/carmen.jpeg" }
+],
+
+"Enemigo del año": [
+  { nombre: "DJ Sistema", foto: "fotos/perosnajes/djsistema.jpeg" },
+  { nombre: "Yoryo", foto: "fotos/perosnajes/yoryo.jpeg" },
+  { nombre: "Roman", foto: "fotos/perosnajes/roman.jpeg" },
+  { nombre: "Adriyus", foto: "fotos/perosnajes/adriyus.jpeg" }
+],
+
+"Palabra/Frase del año": [
+  { nombre: "Raskyperro", foto: "fotos/palabra/raskiperro.png" },
+  { nombre: "Mai Bat", foto: "fotos/palabra/mai.png" },
+  { nombre: "No me godas", foto: "fotos/palabra/godas.png" },
+  { nombre: "Imposible, Imposible", foto: "fotos/palabra/imposible.png" }
+],
+
+"Mote del año": [
+  { nombre: "CachondoPro y PolloPro", foto: "fotos/mote/hugo.png" },
+  { nombre: "Simba", foto: "fotos/mote/simba.jpg" },
+  { nombre: "Sushi", foto: "fotos/mote/sushi.jpg" },
+  { nombre: "Mojadin", foto: "fotos/mote/mojadin.png" }
+],
+
+"Broma del año": [
+  { nombre: "Compra Entradas Alvama Ice (Ropas)", foto: "fotos/broma/alvama.jpg" },
+  { nombre: "Bajada pantalones Canarias", foto: "fotos/broma/pantalon.jpg" },
+  { nombre: "Tatoo Poru", foto: "fotos/broma/tatu.jpeg" },
+  { nombre: "Yinkana Camisetas Fer", foto: "fotos/broma/yinkana.jpeg" }
+],
 
   // LOTE FINAL 3
   "Fail del año": [],
