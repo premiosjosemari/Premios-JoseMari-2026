@@ -1192,16 +1192,77 @@ const CATEGORIAS_VOTACION = {
 ],
 
   // LOTE FINAL 3
-  "Fail del año": [],
-  "Autistada del año": [],
-  "Fiesta del año": [],
-  "Foto del año": [],
-  "Video del año": [],
-  "Peor momento del año": [],
-  "Revelación del año": [],
-  "Mejor momento del año": [],
-  "Decepción del año": [],
-  "MVP del año": []
+"Fail del año": [
+  { nombre: "Guayadeque", foto: "fotos/fail/restaurante.jpg" },
+  { nombre: "Pantalones rotos de Ivanpe", foto: "fotos/fail/pantalones.png" },
+  { nombre: "CharcoPro en los karts", foto: "fotos/fail/charco.jpeg" },
+  { nombre: "Concurso de Burguers Fallido", foto: "fotos/fail/burguer.jpeg" }
+],
+
+"Autistada del año": [
+  { nombre: "Tik Tok Quevedo", video: "fotos/autistada/quevedo.mp4", poster: "fotos/autistada/quevedo.jpeg" },
+  { nombre: "Regalos Fervi, Lab, Ivanp y Marioda", foto: "fotos/autistada/regalos.png" },
+  { nombre: "Marco en Canarias", foto: "fotos/autistada/canarias.png" },
+  { nombre: "Tribu mierdoso de conductores", foto: "fotos/autistada/tribu.png" }
+],
+
+"Fiesta del año": [
+  { nombre: "Proyecto Y", foto: "fotos/fiesta/proyecto.jpeg" },
+  { nombre: "Arena Negra", foto: "fotos/fiesta/arena.jpeg" },
+  { nombre: "Carnavales", foto: "fotos/fiesta/carnaval.jpeg" },
+  { nombre: "Nochevieja", foto: "fotos/fiesta/nochevieja.jpeg" }
+],
+
+"Foto del año": [
+  { nombre: "Qloo Durmiente", foto: "fotos/fotos/marco.jpeg" },
+  { nombre: "Columnas", foto: "fotos/fotos/columna.jpeg" },
+  { nombre: "Las lagrimas de Iker", foto: "fotos/fotos/iker.jpeg" },
+  { nombre: "Pinguinos culeros", foto: "fotos/fotos/pinguinos.jpeg" }
+],
+
+"Video del año": [
+  { nombre: "Nazis borrachos", video: "videos/nazi.mp4", poster: "videos/posters/nazi.jpeg" },
+  { nombre: "Vuelta Lesiva Canarias", video: "videos/cochecanarias.mp4", poster: "videos/posters/vuelta.jpeg" },
+  { nombre: "Instagram/Realidad", video: "videos/quijote.mp4", poster: "videos/posters/quijote.jpeg" },
+  { nombre: "Pay to Lose", video: "videos/pay.mp4", poster: "videos/posters/pay.jpeg" }
+],
+
+"Peor momento del año": [
+  { nombre: "DJ Sistema estafador", foto: "fotos/p_momento/djsistema.png" },
+  { nombre: "Coche Volcado en Canarias", foto: "fotos/p_momento/coche.jpeg" },
+  { nombre: "Coche Vuelta Canarias", foto: "fotos/p_momento/vuelta.jpeg" },
+  { nombre: "Lucia y el cristal que se clavo en Pandorga", foto: "fotos/p_momento/herida.png" }
+],
+
+"Revelación del año": [
+  { nombre: "Lusilu", foto: "fotos/Lucia.jpeg" },
+  { nombre: "Poru", foto: "fotos/Poru.jpeg" },
+  { nombre: "Ikardo", foto: "fotos/iker.jpeg" },
+  { nombre: "Gamepro", foto: "fotos/gamepro.jpeg" }
+],
+
+"Mejor momento del año": [
+  { nombre: "Mundial España", foto: "fotos/m_momento/españa.jpeg" },
+  { nombre: "Lanzamiento de Hielos en Canarias", foto: "fotos/m_momento/hielos.jpeg" },
+  { nombre: "Carrera Dunas", foto: "fotos/m_momento/dunas.jpeg" },
+  { nombre: "Casa de María Previa Carnaval", foto: "fotos/m_momento/abuelas.jpeg" }
+],
+
+"Decepción del año": [
+  { nombre: "El Enano", foto: "fotos/fervico.jpeg" },
+  { nombre: "Toñaco", foto: "fotos/marco.jpeg" },
+  { nombre: "Lab El Viejo", foto: "fotos/labrada.jpeg" },
+  { nombre: "DaniGG", foto: "fotos/dani.jpeg" }
+],
+
+"MVP del año": [
+  { nombre: "Gamepro", foto: "fotos/gamepro.jpeg" },
+  { nombre: "Poru", foto: "fotos/Poru.jpeg" },
+  { nombre: "Asieras", foto: "fotos/asieras.jpeg" },
+  { nombre: "Rulillas", foto: "fotos/rulillas.jpeg" },
+  { nombre: "Lusilu", foto: "fotos/Lucia.jpeg" },
+  { nombre: "Darawayas", foto: "fotos/dario.jpeg" }
+]
   
 };
 
