@@ -4510,7 +4510,7 @@ construirSalaMuseo(2025);
   if (!dias || !horas || !minutos || !segundos) return;
 
   // Fecha oficial de la gala
-  const fechaGala = new Date("2026-12-26T20:30:00");
+  const fechaGala = new Date("2026-12-30T20:30:00");
 
   function actualizarContador() {
 
