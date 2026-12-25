@@ -2196,6 +2196,8 @@ function openVideoLightbox(arg1, title = "") {
   video.src = src;
   video.load();
 
+  document.body.appendChild(modal);
+  modal.style.removeProperty("display");
   modal.hidden = false;
   document.body.style.overflow = "hidden";
   if (title) video.setAttribute("aria-label", title);
@@ -5181,4 +5183,515 @@ if (contador) {
 
 
 })();
+
+/* ==========================================
+   VISOR DE NOMINADOS FINALES — JOSEMARI III
+========================================== */
+
+(() => {
+
+  const votacion = document.getElementById("votacion");
+  const menu = document.getElementById("menuPrincipal");
+
+  if (!votacion || !menu) return;
+  if (document.getElementById("nominados-finales")) return;
+
+  const categorias = LOTES_VOTACION.flat();
+
+  let categoriaActual = 0;
+
+  // ESTILOS DEL VISOR
+
+  const estilos = document.createElement("style");
+
+  estilos.textContent = `
+  /* SIMPLIFICAR MENÚ TRAS LAS VOTACIONES */
+
+nav.top .nav-actions button[onclick="mostrarSeccion('votacion-nominados')"],
+nav.top .nav-actions button[onclick="mostrarSeccion('votacion')"] {
+  display: none !important;
+}
+    #nominados-finales {
+      width: min(1100px, calc(100% - 32px));
+      box-sizing: border-box;
+      margin: 28px auto;
+      text-align: center;
+    }
+
+    .nf-subtitulo {
+      color: #b5d7e7;
+      margin-bottom: 25px;
+    }
+
+    .nf-controles {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin: 25px auto;
+      max-width: 650px;
+    }
+
+    #nf-selector {
+      flex: 1;
+      min-width: 0;
+      padding: 12px;
+      border-radius: 12px;
+      border: 1px solid #7de3ff;
+      background: #08263d;
+      color: white;
+      font-family: inherit;
+    }
+
+    .nf-controles button {
+      margin: 0;
+      min-width: 42px;
+    }
+
+    .nf-controles button:disabled {
+      opacity: 0.35;
+      cursor: default;
+    }
+
+    #nominados-finales .nf-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 15px;
+      margin-top: 20px;
+    }
+
+    .nf-tarjeta {
+      position: relative;
+      background: #08263d;
+      border: 1px solid rgba(125, 227, 255, 0.3);
+      border-radius: 15px;
+      overflow: hidden;
+      min-width: 0;
+    }
+
+    .nf-media {
+      display: block;
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      padding: 0;
+      margin: 0;
+      border: none;
+      overflow: hidden;
+      background: #031525;
+      cursor: pointer;
+    }
+
+    .nf-media img {
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: cover;
+    }
+
+    .nf-media.nf-contain img {
+      object-fit: contain;
+    }
+
+    .nf-tarjeta p {
+      font-weight: bold;
+      padding: 12px 8px;
+      margin: 0;
+      color: white;
+      overflow-wrap: anywhere;
+      font-size: 0.9rem;
+    }
+
+    .nf-lupa {
+      position: absolute;
+      right: 8px;
+      bottom: 8px;
+      background: rgba(0, 0, 0, 0.8);
+      padding: 7px;
+      border-radius: 8px;
+      color: white;
+    }
+
+    /* IMÁGENES COMPLETAS SIN RECORTES */
+
+#nominados-finales .nf-media {
+  aspect-ratio: 4 / 5;
+  background: #031525;
+  cursor: default;
+}
+
+#nominados-finales .nf-media img {
+  object-fit: contain;
+  object-position: center;
+}
+
+#nominados-finales button.nf-media {
+  cursor: pointer;
+}
+
+/* FLECHAS AZUL HIELO */
+
+#nf-anterior,
+#nf-siguiente {
+  background: linear-gradient(135deg, #0f4f6b, #1687a7) !important;
+  border: 1px solid #7de3ff !important;
+  color: white !important;
+  border-radius: 12px;
+  width: 46px !important;
+  min-width: 46px !important;
+  height: 46px;
+  padding: 0 !important;
+  flex-shrink: 0;
+}
+
+#nf-anterior:hover:not(:disabled),
+#nf-siguiente:hover:not(:disabled) {
+  background: #207d9b !important;
+}
+
+#nf-anterior:disabled,
+#nf-siguiente:disabled {
+  opacity: 0.35;
+}
+
+/* DESPLEGABLE */
+
+#nf-selector {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  min-height: 46px;
+}
+
+/* NAVEGACIÓN EXCLUSIVA PARA MÓVIL */
+
+@media (max-width: 768px) {
+
+  #nominados-finales .nf-controles {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  #nf-selector {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    font-size: 16px;
+  }
+
+  #nf-anterior,
+  #nf-siguiente {
+    grid-row: 2;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+
+}
+
+    @media (max-width: 768px) {
+      #nominados-finales .nf-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+      }
+
+      .nf-controles {
+        gap: 6px;
+      }
+    }
+  `;
+
+  document.head.appendChild(estilos);
+
+  // NUEVA SECCIÓN
+
+  const seccion = document.createElement("section");
+
+  seccion.id = "nominados-finales";
+  seccion.className = "seccion";
+  seccion.style.display = "none";
+
+  seccion.innerHTML = `
+    <h2>Nominados finales</h2>
+
+    <p class="nf-subtitulo">
+      Consulta todos los nominados de los Premios Josemari III.
+      Las votaciones permanecen cerradas.
+    </p>
+
+    <div class="nf-controles">
+
+      <button type="button" class="btn"
+              id="nf-anterior" aria-label="Categoría anterior">
+        ❮
+      </button>
+
+      <select id="nf-selector"
+              aria-label="Elegir categoría"></select>
+
+      <button type="button" class="btn"
+              id="nf-siguiente" aria-label="Categoría siguiente">
+        ❯
+      </button>
+
+    </div>
+
+    <div id="nf-contenido"></div>
+  `;
+
+  votacion.after(seccion);
+
+  // SELECTOR DE CATEGORÍAS
+
+  const selector = document.getElementById("nf-selector");
+
+  let indice = 0;
+
+  LOTES_VOTACION.forEach((lote, numero) => {
+
+    const grupo = document.createElement("optgroup");
+    grupo.label = `Lote ${numero + 1}`;
+
+    lote.forEach(categoria => {
+
+      const opcion = document.createElement("option");
+
+      opcion.value = indice++;
+      opcion.textContent = categoria;
+
+      grupo.appendChild(opcion);
+
+    });
+
+    selector.appendChild(grupo);
+
+  });
+
+  // MOSTRAR NOMINADOS
+
+  function pintarNominados() {
+
+    const categoria = categorias[categoriaActual];
+    const nominados = CATEGORIAS_VOTACION[categoria] || [];
+
+    selector.value = String(categoriaActual);
+
+    document.getElementById("nf-anterior").disabled =
+      categoriaActual === 0;
+
+    document.getElementById("nf-siguiente").disabled =
+      categoriaActual === categorias.length - 1;
+
+    const contenido = document.getElementById("nf-contenido");
+
+    contenido.innerHTML = "";
+
+    const cabecera = document.createElement("div");
+    cabecera.className = "cat-header";
+
+    const placa = document.createElement("img");
+    placa.className = "cat-badge";
+    placa.src = categoryImages[categoria] || DEFAULT_PLACA;
+    placa.alt = "";
+
+    const titulo = document.createElement("div");
+    titulo.className = "title-group";
+
+    const h2 = document.createElement("h2");
+    h2.textContent = categoria;
+
+    const descripcion = document.createElement("p");
+
+    descripcion.textContent =
+      `${categoriaActual + 1} de ${categorias.length} · ` +
+      `${nominados.length} nominados`;
+
+    titulo.append(h2, descripcion);
+    cabecera.append(placa, titulo);
+    contenido.appendChild(cabecera);
+
+    const grid = document.createElement("div");
+    grid.className = "nf-grid";
+
+    nominados.forEach(nom => {
+
+      const tarjeta = document.createElement("article");
+      tarjeta.className = "nf-tarjeta";
+
+      const necesitaLupa =
+  categoria === "Mensaje del año" ||
+  categoria === "Foto del año";
+
+const esInteractivo = Boolean(nom.video || necesitaLupa);
+
+const media = document.createElement(
+  esInteractivo ? "button" : "div"
+);
+
+media.className = "nf-media";
+
+if (esInteractivo) {
+  media.type = "button";
+}
+
+const imagen = document.createElement("img");
+
+imagen.src = nom.video ? nom.poster : nom.foto;
+imagen.alt = nom.nombre;
+imagen.loading = "lazy";
+
+media.appendChild(imagen);
+
+if (esInteractivo) {
+
+  const lupa = document.createElement("span");
+  lupa.className = "nf-lupa";
+  lupa.textContent = nom.video ? "▶" : "🔍";
+
+  media.appendChild(lupa);
+
+  media.setAttribute(
+    "aria-label",
+    (nom.video ? "Reproducir vídeo: " : "Ampliar imagen: ") +
+    nom.nombre
+  );
+
+  media.addEventListener("click", () => {
+
+    if (nom.video) {
+
+      openVideoLightbox({
+        src: nom.video,
+        poster: nom.poster,
+        title: nom.nombre,
+        startAt: 0,
+        autoPlay: true
+      });
+
+    } else {
+
+      openImageLightbox(nom.foto, nom.nombre);
+
+    }
+
+  });
+
+}
+
+const nombre = document.createElement("p");
+nombre.textContent = nom.nombre;
+
+tarjeta.append(media, nombre);
+grid.appendChild(tarjeta);
+
+    });
+
+    contenido.appendChild(grid);
+
+  }
+
+  // NAVEGACIÓN ENTRE CATEGORÍAS
+
+  selector.addEventListener("change", () => {
+
+    categoriaActual = Number(selector.value);
+    pintarNominados();
+
+  });
+
+  document.getElementById("nf-anterior")
+    .addEventListener("click", () => {
+
+      if (categoriaActual > 0) {
+
+        categoriaActual--;
+        pintarNominados();
+
+      }
+
+    });
+
+  document.getElementById("nf-siguiente")
+    .addEventListener("click", () => {
+
+      if (categoriaActual < categorias.length - 1) {
+
+        categoriaActual++;
+        pintarNominados();
+
+      }
+
+    });
+
+  // BOTÓN EN EL MENÚ PRINCIPAL
+
+  const botonMenu = document.createElement("button");
+
+  botonMenu.type = "button";
+  botonMenu.className = "btn";
+  botonMenu.textContent = "Nominados";
+
+  const botonVotacion = menu.querySelector(
+    "button[onclick=\"mostrarSeccion('votacion')\"]"
+  );
+
+  if (botonVotacion) {
+
+    botonVotacion.after(botonMenu);
+
+  } else {
+
+    menu.appendChild(botonMenu);
+
+  }
+
+  async function abrirNominados() {
+
+    await window.mostrarSeccion("nominados-finales");
+
+    if (seccion.style.display === "none") return;
+
+    pintarNominados();
+
+    menu.querySelectorAll(".nav-activo").forEach(boton => {
+
+      boton.classList.remove("nav-activo");
+
+    });
+
+    botonMenu.classList.add("nav-activo");
+
+  }
+
+  botonMenu.addEventListener("click", abrirNominados);
+
+  menu.addEventListener("click", evento => {
+
+    const pulsado = evento.target.closest("button");
+
+    if (pulsado && pulsado !== botonMenu) {
+
+      botonMenu.classList.remove("nav-activo");
+
+    }
+
+  });
+
+  // ACCESO DESDE LA VOTACIÓN FINAL
+
+  const botonConsulta = document.createElement("button");
+
+  botonConsulta.type = "button";
+  botonConsulta.className = "btn";
+  botonConsulta.textContent = "Ver todos los nominados";
+  botonConsulta.style.margin = "15px auto";
+  botonConsulta.style.display = "block";
+
+  botonConsulta.addEventListener("click", abrirNominados);
+
+  document.getElementById("votacionWrapper")
+    .before(botonConsulta);
+
+})();
+
+
 
