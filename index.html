@@ -1185,56 +1185,185 @@
     <h2>CASINO POLAR</h2>
 
     <p class="casino-intro">
-      La zona de juegos de los Premios Josemari III.
-      Nuevos juegos se irán desbloqueando antes y durante la gala.
+      Predice los ganadores de la gala y disfruta de los
+      minijuegos de la isla polar.
     </p>
 
     <div class="casino-grid">
 
-      <article class="casino-card">
+      <!-- APUESTAS -->
 
-        <div class="casino-icono">🎱</div>
-
-        <span class="casino-etiqueta">
-          JUEGO DE GALA
-        </span>
-
-        <h3>Bingo Polar</h3>
-
-        <p>
-          Cada participante tendrá su propio cartón con situaciones
-          que podrán ocurrir durante la gala. Cuando sucedan,
-          se irán completando las casillas.
-        </p>
-
-        <div class="casino-estado">
-          🔒 PRÓXIMAMENTE
-        </div>
-
-      </article>
-
-
-      <article class="casino-card">
+      <article class="casino-card casino-principal">
 
         <div class="casino-icono">🔮</div>
 
         <span class="casino-etiqueta">
-          PREDICCIONES
+          EVENTO PRINCIPAL
         </span>
 
-        <h3>Quiniela Polar</h3>
+        <h3>Apuestas Polares</h3>
 
         <p>
-          Cuando estén todos los nominados podrás predecir
-          quién ganará cada categoría. Al acabar la gala veremos
-          quién ha acertado más.
+          100 fichas virtuales, 30 categorías y un objetivo:
+          ser el mejor apostador de los Premios Josemari III.
         </p>
 
-        <div class="casino-estado">
-          🔒 PRÓXIMAMENTE
-        </div>
+        <button id="abrirApuestasPolar"
+                class="btn" type="button" disabled>
+          Entrar a las apuestas
+        </button>
 
       </article>
+
+      <!-- TRAGAPINGÜINOS -->
+
+      <article class="casino-card">
+
+        <div class="casino-icono">🎰</div>
+
+        <h3>Tragapingüinos</h3>
+
+        <p>
+          Gira los símbolos polares y consigue
+          las mejores combinaciones.
+        </p>
+
+        <button class="btn" type="button"
+                data-juego-polar="tragapinguinos">
+          Jugar
+        </button>
+
+      </article>
+
+      <!-- ROMPEHIELOS -->
+
+      <article class="casino-card">
+
+        <div class="casino-icono">🧊</div>
+
+        <h3>Rompehielos</h3>
+
+        <p>
+          Descubre los tesoros ocultos bajo el hielo
+          e intenta evitar las trampas.
+        </p>
+
+        <button class="btn" type="button"
+                data-juego-polar="rompehielos">
+          Jugar
+        </button>
+
+      </article>
+
+      <!-- MAYOR O MENOR -->
+
+      <article class="casino-card">
+
+        <div class="casino-icono">🃏</div>
+
+        <h3>Mayor o menor</h3>
+
+        <p>
+          Adivina si la siguiente carta será mayor
+          o menor y consigue tu mejor racha.
+        </p>
+
+        <button class="btn" type="button"
+                data-juego-polar="mayormenor">
+          Jugar
+        </button>
+
+      </article>
+
+      <!-- CARRERA DE PINGÜINOS -->
+
+<article class="casino-card">
+
+  <div class="casino-icono">🐧</div>
+
+  <h3>Carrera de pingüinos</h3>
+
+  <p>
+    Corre por la isla polar y consigue llegar a
+    la meta antes que tus rivales.
+  </p>
+
+  <button class="btn" type="button"
+          data-juego-polar="carrera">
+    Jugar
+  </button>
+
+</article>
+
+<!-- GOLPEA AL PINGÜINO -->
+
+<article class="casino-card">
+
+  <div class="casino-icono">🔨</div>
+
+  <h3>Golpea al pingüino</h3>
+
+  <p>
+    Pulsa los pingüinos antes de que desaparezcan
+    y consigue la máxima puntuación.
+  </p>
+
+  <button class="btn" type="button"
+          data-juego-polar="golpeapinguino">
+    Jugar
+  </button>
+
+</article>
+
+<!-- RULETA POLAR -->
+
+<article class="casino-card">
+
+  <div class="casino-icono">🎡</div>
+
+  <h3>Ruleta Polar</h3>
+
+  <p>
+    Predice dónde caerá la ruleta y consigue
+    puntos con tus tiradas gratuitas.
+  </p>
+
+  <button class="btn" type="button"
+          data-juego-polar="ruleta">
+    Jugar
+  </button>
+
+</article>
+
+<article class="casino-card">
+  <div class="casino-icono">🏓</div>
+  <span class="casino-etiqueta">DEPORTE</span>
+  <h3>Pádel Polar</h3>
+  <p>Enfréntate a la máquina y demuestra quién es el rey de la pista.</p>
+  <button class="btn" type="button" data-juego-polar="padel">
+    Jugar
+  </button>
+</article>
+
+<article class="casino-card">
+  <div class="casino-icono">⚽</div>
+  <span class="casino-etiqueta">DEPORTE</span>
+  <h3>Penaltis Polares</h3>
+  <p>Diez lanzamientos para demostrar tu puntería frente al portero polar.</p>
+  <button class="btn" type="button" data-juego-polar="penaltis">
+    Jugar
+  </button>
+</article>
+
+<article class="casino-card">
+  <div class="casino-icono">🐧</div>
+  <span class="casino-etiqueta">HABILIDAD</span>
+  <h3>Salto Polar</h3>
+  <p>Salta los obstáculos del Ártico y sobrevive el máximo tiempo posible.</p>
+  <button class="btn" type="button" data-juego-polar="salto">
+    Jugar
+  </button>
+</article>
 
     </div>
 

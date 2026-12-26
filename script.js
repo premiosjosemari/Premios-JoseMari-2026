@@ -5,7 +5,8 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-app.js";
 import {
   getFirestore, collection, collectionGroup, addDoc, serverTimestamp, getDocs, query, where,
-  getDoc, setDoc, updateDoc, doc, deleteDoc, writeBatch, limit
+  getDoc, setDoc, updateDoc, doc, deleteDoc, writeBatch, limit, runTransaction,
+  getDocFromServer, getDocsFromServer
 } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
 import {
   getAuth,
@@ -5692,6 +5693,3579 @@ grid.appendChild(tarjeta);
     .before(botonConsulta);
 
 })();
+
+/* ==========================================
+   APUESTAS POLARES — PREMIOS JOSEMARI III
+========================================== */
+
+(() => {
+
+  const entrada = document.getElementById("abrirApuestasPolar");
+  const casino = document.getElementById("casino-polar");
+
+  if (!entrada || !casino) return;
+
+  const portada = casino.querySelector(".casino-polar-portada");
+
+  const categorias = LOTES_VOTACION.flat();
+
+  const configRef = doc(db, "casino_polar_2026", "config");
+
+  let config = null;
+  let misApuestas = {};
+  let gastado = 0;
+  let seleccionado = null;
+
+  // ESTILOS DEL CASINO
+
+  const estilos = document.createElement("style");
+
+  estilos.textContent = `
+
+    #apuestasPolarPanel {
+      max-width: 1050px;
+      margin: 0 auto;
+      color: white;
+    }
+
+    #apuestasPolarPanel[hidden] {
+      display: none !important;
+    }
+
+    #apuestasPolarPanel h2,
+    #apuestasPolarPanel h3 {
+      color: #8eeaff;
+      text-align: center;
+    }
+
+    #apuestasPolarPanel .btn,
+    #abrirApuestasPolar {
+      background: linear-gradient(135deg, #0f4f6b, #1687a7) !important;
+      color: white !important;
+      border: 1px solid #7de3ff !important;
+      border-radius: 12px;
+      padding: 12px 20px;
+    }
+
+    #apuestasPolarPanel button:disabled {
+      opacity: .4;
+      cursor: not-allowed;
+    }
+
+    .ap-saldo {
+      background: #08263d;
+      border: 1px solid #7de3ff;
+      border-radius: 18px;
+      text-align: center;
+      padding: 20px;
+      margin: 20px 0;
+    }
+
+    .ap-saldo strong {
+      display: block;
+      font-size: 2rem;
+      color: #8eeaff;
+      margin: 10px 0;
+    }
+
+    .ap-estado {
+      text-align: center;
+      margin: 15px 0;
+      color: #b5d7e7;
+    }
+
+    #ap-categoria,
+    #ap-fichas {
+      background: #08263d;
+      color: white;
+      border: 1px solid #7de3ff;
+      border-radius: 10px;
+      padding: 12px;
+      font-family: inherit;
+      box-sizing: border-box;
+    }
+
+    #ap-categoria {
+      width: 100%;
+      margin: 15px 0;
+    }
+
+    .ap-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin: 15px 0;
+    }
+
+    .ap-candidato {
+      background: #08263d;
+      color: white;
+      border: 1px solid #34718c;
+      border-radius: 14px;
+      padding: 8px;
+      cursor: pointer;
+      min-width: 0;
+      width: 100%;
+    }
+
+    .ap-candidato img {
+      width: 100%;
+      aspect-ratio: 4 / 5;
+      object-fit: contain;
+      background: #031525;
+      border-radius: 10px;
+    }
+
+    .ap-candidato strong {
+      display: block;
+      margin-top: 8px;
+      overflow-wrap: anywhere;
+    }
+
+    .ap-cuota {
+      display: block;
+      margin: 8px;
+      color: #8eeaff;
+      font-weight: bold;
+    }
+
+    .ap-candidato.ap-elegido {
+      border: 2px solid #8eeaff;
+      box-shadow: 0 0 12px #7de3ff;
+    }
+
+    .ap-operacion {
+      padding: 18px;
+      text-align: center;
+      border-radius: 15px;
+      background: #08263d;
+      margin: 15px 0;
+    }
+
+    .ap-registro {
+      background: rgba(8,38,61,.9);
+      border: 1px solid #34718c;
+      border-radius: 12px;
+      padding: 12px;
+      margin: 8px 0;
+    }
+
+    #ap-admin {
+      background: #08263d;
+      border: 1px solid #7de3ff;
+      border-radius: 15px;
+      padding: 20px;
+      margin-top: 25px;
+      text-align: center;
+    }
+
+    @media (max-width: 768px) {
+
+      .ap-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      #ap-categoria,
+      #ap-fichas {
+        font-size: 16px;
+      }
+
+    }
+
+  `;
+
+  document.head.appendChild(estilos);
+
+  // PANTALLA PRINCIPAL
+
+  const panel = document.createElement("div");
+
+  panel.id = "apuestasPolarPanel";
+  panel.hidden = true;
+
+  panel.innerHTML = `
+
+    <button class="btn" id="ap-volver" type="button">
+      ← Volver al casino
+    </button>
+
+    <h2>❄ APUESTAS POLARES</h2>
+
+    <p class="ap-estado">
+      Predice los ganadores de la gala.
+      Las fichas son virtuales y no tienen valor monetario.
+    </p>
+
+    <details class="ap-instrucciones">
+
+  <summary>ℹ️ Cómo jugar</summary>
+
+  <ul>
+    <li>Empiezas con 100 fichas virtuales.</li>
+    <li>Puedes apostar en cualquiera de las 30 categorías.</li>
+    <li>El mínimo son 5 fichas y el máximo 25 por categoría.</li>
+    <li>Solo puedes apostar por un nominado de cada categoría.</li>
+    <li>Una vez confirmada, la apuesta no se puede modificar.</li>
+    <li>Si aciertas, recibirás las fichas apostadas multiplicadas por la cuota.</li>
+    <li>Si fallas, perderás las fichas apostadas.</li>
+    <li>Las fichas sobrantes se sumarán a tu puntuación final.</li>
+    <li>Gana quien termine con más fichas.</li>
+    <li>Las apuestas cierran el 30 de diciembre a las 20:00.</li>
+  </ul>
+
+</details>
+
+    <div class="ap-saldo">
+      FICHAS DISPONIBLES
+      <strong id="ap-saldo">100</strong>
+      <span id="ap-gastado">0 fichas apostadas</span>
+    </div>
+
+    <p id="ap-estado" class="ap-estado"></p>
+
+    <div id="ap-juego">
+
+      <select id="ap-categoria"></select>
+
+      <div id="ap-candidatos" class="ap-grid"></div>
+
+      <div class="ap-operacion">
+
+        <p id="ap-seleccion">
+          Selecciona un nominado
+        </p>
+
+        <label for="ap-fichas">Fichas a apostar:</label>
+
+        <input id="ap-fichas" type="number"
+               min="5" max="25" step="1" value="5">
+
+        <p id="ap-retorno"></p>
+
+        <button id="ap-confirmar" class="btn"
+                type="button" disabled>
+          Confirmar apuesta
+        </button>
+
+      </div>
+
+    </div>
+
+    <h3>Mis apuestas</h3>
+
+    <div id="ap-historial"></div>
+
+    <div id="ap-clasificacion"></div>
+
+    <div id="ap-admin" hidden></div>
+
+  `;
+
+  casino.appendChild(panel);
+
+  const $ = id => document.getElementById(id);
+
+  const selector = $("ap-categoria");
+
+  categorias.forEach(categoria => {
+
+    const opcion = document.createElement("option");
+
+    opcion.value = categoria;
+    opcion.textContent = categoria;
+
+    selector.appendChild(opcion);
+
+  });
+
+  function apuestasAbiertas() {
+
+    return config?.fase === "abierto"
+      && Date.now() < config.cierre.toMillis();
+
+  }
+
+  // CARGAR DATOS DEL PARTICIPANTE
+
+  async function cargarApuestas() {
+
+    const user = auth.currentUser;
+
+    if (!user) return;
+
+    $("ap-estado").textContent = "Cargando apuestas…";
+
+    try {
+
+      const configSnap = await getDocFromServer(configRef);
+
+      const apuestaSnap = await getDocFromServer(
+        doc(db, "casino_apuestas_2026", user.uid)
+      );
+
+      if (auth.currentUser?.uid !== user.uid) return;
+
+      config = configSnap.exists()
+        ? configSnap.data()
+        : null;
+
+      const datos = apuestaSnap.exists()
+        ? apuestaSnap.data()
+        : {};
+
+      gastado = datos.gastado || 0;
+      misApuestas = datos.apuestas || {};
+      seleccionado = null;
+
+      pintarCasino();
+
+    } catch (error) {
+
+      console.error(error);
+
+      $("ap-estado").textContent =
+        "No se han podido cargar las apuestas.";
+
+    }
+
+  }
+
+  // ESTADO GENERAL
+
+  function pintarCasino() {
+
+    $("ap-saldo").textContent = 100 - gastado;
+
+    $("ap-gastado").textContent =
+      `${gastado} fichas apostadas`;
+
+    const estado = !config
+      ? "Las apuestas todavía no están disponibles."
+      : config.fase === "resuelto"
+        ? "Apuestas resueltas."
+        : apuestasAbiertas()
+          ? "🟢 Apuestas abiertas"
+          : config.fase === "preparacion"
+            ? "Próximamente"
+            : "🔒 Apuestas cerradas";
+
+    $("ap-estado").textContent = estado;
+
+    $("ap-juego").hidden = !config || config.fase === "resuelto";
+
+    if (config && config.fase !== "resuelto") {
+      pintarCandidatos();
+    }
+
+    pintarHistorial();
+    pintarAdmin();
+    pintarClasificacion();
+
+  }
+
+  // CANDIDATOS DE LA CATEGORÍA
+
+  function pintarCandidatos() {
+
+    const categoria = selector.value;
+    const nominados = CATEGORIAS_VOTACION[categoria] || [];
+
+    const grid = $("ap-candidatos");
+
+    grid.replaceChildren();
+
+    const apuestaAnterior = misApuestas[categoria];
+
+    nominados.forEach(nom => {
+
+      const tarjeta = document.createElement("button");
+
+      tarjeta.type = "button";
+      tarjeta.className = "ap-candidato";
+
+      const img = document.createElement("img");
+
+      img.src = nom.video ? nom.poster : nom.foto;
+      img.alt = nom.nombre;
+      img.loading = "lazy";
+
+      const nombre = document.createElement("strong");
+      nombre.textContent = nom.nombre;
+
+      const cuota = document.createElement("span");
+      cuota.className = "ap-cuota";
+
+      const multiplicador =
+        config?.mercados?.[categoria]?.[nom.nombre];
+
+      cuota.textContent = multiplicador
+        ? `×${(multiplicador / 10).toFixed(2)}`
+        : "—";
+
+      tarjeta.append(img, nombre, cuota);
+
+      if (
+        seleccionado === nom.nombre ||
+        apuestaAnterior?.opcion === nom.nombre
+      ) {
+        tarjeta.classList.add("ap-elegido");
+      }
+
+      tarjeta.disabled = !apuestasAbiertas()
+        || Boolean(apuestaAnterior)
+        || 100 - gastado < 5
+        || !multiplicador;
+
+      tarjeta.addEventListener("click", () => {
+
+        seleccionado = nom.nombre;
+        pintarCandidatos();
+
+      });
+
+      grid.appendChild(tarjeta);
+
+    });
+
+    actualizarOperacion();
+
+  }
+
+  function actualizarOperacion() {
+
+    const categoria = selector.value;
+
+    const anterior = misApuestas[categoria];
+
+    const fichas = Number($("ap-fichas").value);
+
+    const cuota =
+      config?.mercados?.[categoria]?.[seleccionado] || 0;
+
+    $("ap-seleccion").textContent = anterior
+      ? `Apuesta confirmada: ${anterior.opcion}`
+      : seleccionado
+        ? `Tu elección: ${seleccionado}`
+        : "Selecciona un nominado";
+
+    $("ap-retorno").textContent =
+      seleccionado && cuota && Number.isInteger(fichas)
+      && fichas >= 5 && fichas <= 25
+        ? `Retorno si aciertas: ${fichas * cuota / 10} fichas`
+        : "";
+
+    $("ap-fichas").disabled =
+      !apuestasAbiertas() || Boolean(anterior);
+
+    $("ap-confirmar").disabled =
+      !apuestasAbiertas()
+      || Boolean(anterior)
+      || !seleccionado
+      || !cuota
+      || !Number.isInteger(fichas)
+      || fichas < 5
+      || fichas > 25
+      || fichas > 100 - gastado;
+
+  }
+
+  // CONFIRMAR APUESTA
+
+  $("ap-confirmar").addEventListener("click", async () => {
+
+    const user = auth.currentUser;
+
+    if (!user) return;
+
+    const usuario = Object.keys(loginMap).find(
+      nombre => loginMap[nombre].email === user.email
+    );
+
+    if (!usuario) return;
+
+    const categoria = selector.value;
+    const opcion = seleccionado;
+    const fichas = Number($("ap-fichas").value);
+
+    if ($("ap-confirmar").disabled) return;
+
+    if (!confirm(
+      `¿Confirmar ${fichas} fichas por ${opcion}?\n` +
+      "No podrás modificar esta apuesta."
+    )) return;
+
+    $("ap-confirmar").disabled = true;
+
+    try {
+
+      const referencia = doc(
+        db, "casino_apuestas_2026", user.uid
+      );
+
+      await runTransaction(db, async transaction => {
+
+        const configSnap = await transaction.get(configRef);
+        const snapshot = await transaction.get(referencia);
+
+        const estado = configSnap.data();
+
+        if (
+          estado?.fase !== "abierto" ||
+          Date.now() >= estado.cierre.toMillis()
+        ) {
+          throw new Error("Las apuestas están cerradas.");
+        }
+
+        const anterior = snapshot.exists()
+          ? snapshot.data()
+          : { gastado: 0, apuestas: {} };
+
+        if (
+          anterior.apuestas[categoria] ||
+          anterior.gastado + fichas > 100 ||
+          !Number.isInteger(fichas) ||
+          fichas < 5 ||
+          fichas > 25 ||
+          !estado.mercados?.[categoria]?.[opcion]
+        ) {
+          throw new Error("Apuesta no válida.");
+        }
+
+        transaction.set(referencia, {
+
+          usuario: usuario,
+
+          gastado: anterior.gastado + fichas,
+
+          ultimaCategoria: categoria,
+
+          apuestas: {
+
+            ...anterior.apuestas,
+
+            [categoria]: {
+              opcion: opcion,
+              fichas: fichas
+            }
+
+          }
+
+        });
+
+      });
+
+      await cargarApuestas();
+
+    } catch (error) {
+
+      console.error(error);
+
+      alert(
+        "No se ha podido confirmar la apuesta. " +
+        "Comprueba el saldo y el estado de las apuestas."
+      );
+
+      await cargarApuestas();
+
+    }
+
+  });
+
+  // HISTORIAL PERSONAL
+
+  function pintarHistorial() {
+
+    const historial = $("ap-historial");
+
+    historial.replaceChildren();
+
+    if (!Object.keys(misApuestas).length) {
+
+      historial.textContent =
+        "Todavía no tienes apuestas registradas.";
+
+      return;
+
+    }
+
+    Object.entries(misApuestas).forEach(
+      ([categoria, apuesta]) => {
+
+        const registro = document.createElement("div");
+
+        registro.className = "ap-registro";
+
+        const cuota =
+          config?.mercados?.[categoria]?.[apuesta.opcion] || 0;
+
+        registro.textContent =
+          `${categoria} · ${apuesta.opcion} · ` +
+          `${apuesta.fichas} fichas · ×${cuota / 10}`;
+
+        historial.appendChild(registro);
+
+      }
+    );
+
+  }
+
+  // PANEL DE ORGANIZADORES
+
+  function pintarAdmin() {
+
+    const admin = $("ap-admin");
+
+    admin.hidden = !esOrganizador();
+
+    admin.replaceChildren();
+
+    if (!esOrganizador()) return;
+
+    const titulo = document.createElement("h3");
+
+    titulo.textContent = "Administración del casino";
+
+    admin.appendChild(titulo);
+
+    const boton = document.createElement("button");
+
+    boton.type = "button";
+    boton.className = "btn";
+
+    if (!config) {
+
+      boton.textContent = "Preparar apuestas";
+
+      boton.addEventListener("click", async () => {
+
+        if (!confirm("¿Preparar las 30 categorías?")) return;
+
+        try {
+            const mercados = {
+
+  // LOTE 1
+
+  "Mejor jugador de pádel del año": {
+    "Gamepro": 20,
+    "Lab El Viejo": 25,
+    "Toñaco": 60,
+    "Ivanpechotes": 100
+  },
+
+  "Peor Playus del año": {
+    "Almansa": 30,
+    "Asieras": 50,
+    "Gamepro": 25,
+    "Lusilu": 40
+  },
+
+  "Correa del Año": {
+    "Hugo y el Popeyes": 15,
+    "Labrada y el TFG": 20,
+    "Dani y el Ejército": 25,
+    "Ines y caminos": 70
+  },
+
+  "Viajero del año": {
+    "Asieras": 50,
+    "Poru": 30,
+    "Lab el Viejo": 90,
+    "Darawayas": 40
+  },
+
+  "Llorón del año": {
+    "Poru": 15,
+    "Toñaco": 30,
+    "El Enano": 60,
+    "Kastor": 20
+  },
+
+  "Absolute Cinema del Año": {
+    "Absolute Quegas": 20,
+    "Absolute Battles": 25,
+    "Absolute Asier": 40,
+    "Absolute My Bad": 50
+  },
+
+  "Fiestero del año": {
+    "Asieras": 15,
+    "Ikardo": 60,
+    "Gamepro": 30,
+    "Rulillas": 100
+  },
+
+  "Borrachera del año": {
+    "No Mas Tequila, Por Favor (Labrada)": 35,
+    "Abrazado al Retrete (Gamepro)": 20,
+    "La palmera Ropax (Poru)": 30,
+    "Sin pantalones (Ivanpe)": 25
+  },
+
+  "Picado del año": {
+    "El Enano": 30,
+    "Kastor": 45,
+    "Manolo": 60,
+    "Ivanpechotes": 40
+  },
+
+  "Princeso del año": {
+    "Rulillas": 35,
+    "Lab el Viejo": 60,
+    "Toñaco": 20,
+    "El Enano": 25
+  },
+
+  // LOTE 2
+
+  "Huella Digital": {
+    "Que es lo que tienes yo no se": 15,
+    "Fer bollycao": 30,
+    "Disney +": 20,
+    "DJ Rulas": 50
+  },
+
+  "Mensaje del año": {
+    "Corto pero intenso (Lucia)": 35,
+    "TecladoPro (Dario)": 40,
+    "Desayuno o merienda (Gamepro)": 25,
+    "FactouPro (Ines y Gamepro)": 45
+  },
+
+  "Sticker del año": {
+    "No Mas Tequila Por Favor": 20,
+    "Poru Israelita": 45,
+    "Zipi Zape": 30,
+    "Fer free compresas": 35
+  },
+
+  "Outfit del año": {
+    "Los Popeyeros": 30,
+    "Ivanpe Electricista": 35,
+    "El Abuelo Paco": 25,
+    "Los Renos": 70
+  },
+
+  "Objeto del año": {
+    "Mesa de Mezclas de DJ Sistema": 50,
+    "Mechero de Gamepro": 30,
+    "Balon de Canarias": 25,
+    "Manolo-Pinto (Alienigena)": 65
+  },
+
+  "Mejor personaje fuera de CT del año": {
+    "Luisli": 25,
+    "Diego": 35,
+    "Angel Madrid (Simba)": 20,
+    "Carmen López": 60
+  },
+
+  "Enemigo del año": {
+    "DJ Sistema": 15,
+    "Yoryo": 30,
+    "Roman": 60,
+    "Adriyus": 50
+  },
+
+  "Palabra/Frase del año": {
+    "Raskyperro": 35,
+    "Mai Bat": 45,
+    "No me godas": 20,
+    "Imposible, Imposible": 25
+  },
+
+  "Mote del año": {
+    "CachondoPro y PolloPro": 30,
+    "Simba": 35,
+    "Sushi": 60,
+    "Mojadin": 100
+  },
+
+  "Broma del año": {
+    "Compra Entradas Alvama Ice (Ropas)": 55,
+    "Bajada pantalones Canarias": 45,
+    "Tatoo Poru": 30,
+    "Yinkana Camisetas Fer": 35
+  },
+
+  // LOTE 3
+
+  "Fail del año": {
+    "Guayadeque": 30,
+    "Pantalones rotos de Ivanpe": 25,
+    "CharcoPro en los karts": 50,
+    "Concurso de Burguers Fallido": 35
+  },
+
+  "Autistada del año": {
+    "Tik Tok Quevedo": 25,
+    "Regalos Fervi, Lab, Ivanp y Marioda": 20,
+    "Marco en Canarias": 40,
+    "Tribu mierdoso de conductores": 80
+  },
+
+  "Fiesta del año": {
+    "Proyecto Y": 25,
+    "Arena Negra": 20,
+    "Carnavales": 60,
+    "Nochevieja": 80
+  },
+
+  "Foto del año": {
+    "Qloo Durmiente": 30,
+    "Columnas": 45,
+    "Las lagrimas de Iker": 35,
+    "Pinguinos culeros": 40
+  },
+
+  "Video del año": {
+    "Nazis borrachos": 30,
+    "Vuelta Lesiva Canarias": 35,
+    "Instagram/Realidad": 40,
+    "Pay to Lose": 45
+  },
+
+  "Peor momento del año": {
+    "DJ Sistema estafador": 40,
+    "Coche Volcado en Canarias": 25,
+    "Coche Vuelta Canarias": 20,
+    "Lucia y el cristal que se clavo en Pandorga": 90
+  },
+
+  "Revelación del año": {
+    "Lusilu": 50,
+    "Poru": 30,
+    "Ikardo": 45,
+    "Gamepro": 25
+  },
+
+  "Mejor momento del año": {
+    "Mundial España": 15,
+    "Lanzamiento de Hielos en Canarias": 45,
+    "Carrera Dunas": 35,
+    "Casa de María Previa Carnaval": 20
+  },
+
+  "Decepción del año": {
+    "El Enano": 35,
+    "Toñaco": 25,
+    "Lab El Viejo": 50,
+    "DaniGG": 20
+  },
+
+  "MVP del año": {
+    "Gamepro": 15,
+    "Poru": 30,
+    "Asieras": 20,
+    "Rulillas": 65,
+    "Lusilu": 50,
+    "Darawayas": 45
+  }
+
+};
+
+          await setDoc(configRef, {
+
+            fase: "preparacion",
+
+            mercados: mercados,
+
+            cierre: new Date("2026-12-30T20:00:00+01:00")
+
+          });
+
+          await cargarApuestas();
+
+        } catch (error) {
+
+          console.error(error);
+          alert("No se ha podido preparar el casino.");
+
+        }
+
+      });
+
+    } else if (config.fase === "preparacion") {
+
+      boton.textContent = "Abrir apuestas";
+
+      boton.addEventListener("click", () => {
+        cambiarFase("abierto");
+      });
+
+    } else if (config.fase === "abierto") {
+
+      boton.textContent = "Cerrar apuestas";
+
+      boton.addEventListener("click", () => {
+        cambiarFase("cerrado");
+      });
+
+    } else if (config.fase === "cerrado") {
+
+  boton.textContent = "Resolver apuestas";
+  boton.addEventListener("click", abrirResolucion);
+
+} else {
+
+  boton.textContent = "Apuestas resueltas";
+  boton.disabled = true;
+
+}
+
+    admin.appendChild(boton);
+
+  }
+
+  async function cambiarFase(fase) {
+
+    if (!confirm(`¿Cambiar estado a ${fase}?`)) return;
+
+    try {
+
+      await updateDoc(configRef, { fase });
+
+      await cargarApuestas();
+
+    } catch (error) {
+
+      console.error(error);
+      alert("No se ha podido cambiar el estado.");
+
+    }
+
+  }
+
+  // RESOLUCIÓN FINAL — PENDIENTE DE INCORPORAR
+  // ==========================================
+// RESOLUCIÓN FINAL DE APUESTAS
+// ==========================================
+
+function abrirResolucion() {
+
+  if (!esOrganizador() || config?.fase !== "cerrado") return;
+
+  const admin = $("ap-admin");
+
+  document.getElementById("ap-resolucion")?.remove();
+
+  const editor = document.createElement("div");
+
+  editor.id = "ap-resolucion";
+
+  const titulo = document.createElement("h3");
+
+  titulo.textContent = "Seleccionar ganadores";
+
+  const aviso = document.createElement("p");
+
+  aviso.textContent =
+    "Selecciona los ganadores de cada categoría. " +
+    "En caso de empate, puedes marcar varios.";
+
+  editor.append(titulo, aviso);
+
+  const seleccionGanadores = {};
+
+  categorias.forEach(categoria => {
+
+    const bloque = document.createElement("div");
+
+    bloque.className = "ap-registro";
+    bloque.style.textAlign = "left";
+
+    const tituloCategoria = document.createElement("h4");
+
+    tituloCategoria.textContent = categoria;
+
+    bloque.appendChild(tituloCategoria);
+
+    seleccionGanadores[categoria] = [];
+
+    CATEGORIAS_VOTACION[categoria].forEach(nom => {
+
+      const etiqueta = document.createElement("label");
+
+      etiqueta.style.display = "flex";
+      etiqueta.style.gap = "10px";
+      etiqueta.style.padding = "8px 0";
+      etiqueta.style.alignItems = "center";
+
+      const check = document.createElement("input");
+
+      check.type = "checkbox";
+
+      check.addEventListener("change", () => {
+
+        seleccionGanadores[categoria] = Array.from(
+          bloque.querySelectorAll("input:checked")
+        ).map(input => input.value);
+
+      });
+
+      check.value = nom.nombre;
+
+      etiqueta.append(
+        check,
+        document.createTextNode(nom.nombre)
+      );
+
+      bloque.appendChild(etiqueta);
+
+    });
+
+    editor.appendChild(bloque);
+
+  });
+
+  // PREVISUALIZAR RESULTADOS
+
+  const calcular = document.createElement("button");
+
+  calcular.type = "button";
+  calcular.className = "btn";
+  calcular.textContent = "Calcular clasificación";
+
+  const preview = document.createElement("div");
+
+  editor.append(calcular, preview);
+
+  editor.addEventListener("change", () => {
+    preview.replaceChildren();
+  });
+
+  calcular.addEventListener("click", async () => {
+
+    const pendientes = categorias.filter(
+      categoria => !seleccionGanadores[categoria].length
+    );
+
+    if (pendientes.length) {
+
+      alert(
+        "Todavía faltan ganadores en " +
+        pendientes.length + " categorías."
+      );
+
+      return;
+
+    }
+
+    calcular.disabled = true;
+
+    preview.replaceChildren();
+
+    try {
+
+      const ganadores = JSON.parse(
+        JSON.stringify(seleccionGanadores)
+      );
+
+      const clasificacion = await calcularClasificacion(
+        ganadores
+      );
+
+      if (
+        JSON.stringify(ganadores) !==
+        JSON.stringify(seleccionGanadores)
+      ) return;
+
+      mostrarTablaClasificacion(preview, clasificacion);
+
+      const publicar = document.createElement("button");
+
+      publicar.type = "button";
+      publicar.className = "btn";
+      publicar.textContent = "Publicar clasificación definitiva";
+
+      publicar.addEventListener("click", async () => {
+
+        if (
+          JSON.stringify(ganadores) !==
+          JSON.stringify(seleccionGanadores)
+        ) return;
+
+        if (
+          prompt(
+            "Esta acción publicará los resultados definitivamente. " +
+            "Escribe PUBLICAR para confirmar."
+          ) !== "PUBLICAR"
+        ) return;
+
+        publicar.disabled = true;
+
+        try {
+
+          const batch = writeBatch(db);
+
+          batch.set(
+            doc(db, "casino_polar_2026", "resultados"),
+            {
+              ganadores: ganadores,
+              clasificacion: clasificacion,
+              publicadoEn: serverTimestamp()
+            }
+          );
+
+          batch.update(configRef, {
+            fase: "resuelto"
+          });
+
+          await batch.commit();
+
+          await cargarApuestas();
+
+          alert("Clasificación publicada correctamente.");
+
+        } catch (error) {
+
+          console.error(error);
+          alert("No se han podido publicar los resultados.");
+
+          publicar.disabled = false;
+
+        }
+
+      });
+
+      preview.appendChild(publicar);
+
+    } catch (error) {
+
+      console.error(error);
+
+      alert("No se ha podido calcular la clasificación.");
+
+    } finally {
+
+      calcular.disabled = false;
+
+    }
+
+  });
+
+  admin.appendChild(editor);
+
+}
+
+
+// ==========================================
+// CALCULAR PUNTUACIONES
+// ==========================================
+
+async function calcularClasificacion(ganadores) {
+
+  const estadoSnap = await getDocFromServer(configRef);
+
+  const estado = estadoSnap.data();
+
+  if (!esOrganizador() || estado?.fase !== "cerrado") {
+    throw new Error("Las apuestas deben estar cerradas.");
+  }
+
+  categorias.forEach(categoria => {
+
+    if (
+      !Array.isArray(ganadores[categoria]) ||
+      !ganadores[categoria].length ||
+      !ganadores[categoria].every(
+        nombre => estado.mercados[categoria]?.[nombre]
+      )
+    ) {
+      throw new Error("Ganadores no válidos.");
+    }
+
+  });
+
+  const snapshot = await getDocsFromServer(
+    collection(db, "casino_apuestas_2026")
+  );
+
+  const clasificacion = [];
+
+  snapshot.forEach(documento => {
+
+    const datos = documento.data();
+
+    let aciertos = 0;
+    let retorno = 0;
+
+    const apuestas = Object.entries(datos.apuestas || {});
+
+    const totalApostado = apuestas.reduce(
+      (total, [, apuesta]) => total + apuesta.fichas, 0
+    );
+
+    if (totalApostado !== datos.gastado) {
+      throw new Error("Saldo inconsistente.");
+    }
+
+    apuestas.forEach(([categoria, apuesta]) => {
+
+      const cuota =
+        estado.mercados[categoria]?.[apuesta.opcion];
+
+      if (!Number.isInteger(cuota)) {
+        throw new Error("Cuota no válida.");
+      }
+
+      if (ganadores[categoria].includes(apuesta.opcion)) {
+
+        aciertos++;
+
+        retorno += apuesta.fichas * cuota;
+
+      }
+
+    });
+
+    const puntosDecimas =
+      (100 - totalApostado) * 10 + retorno;
+
+    clasificacion.push({
+
+      usuario: datos.usuario,
+
+      apuestas: apuestas.length,
+
+      aciertos: aciertos,
+
+      gastado: totalApostado,
+
+      puntosDecimas: puntosDecimas,
+
+      fueraConcurso: ["Rulas", "Lucia"].includes(datos.usuario)
+
+    });
+
+  });
+
+  clasificacion.sort((a, b) => {
+
+    if (a.fueraConcurso !== b.fueraConcurso) {
+      return Number(a.fueraConcurso) - Number(b.fueraConcurso);
+    }
+
+    return b.puntosDecimas - a.puntosDecimas
+      || a.usuario.localeCompare(b.usuario);
+
+  });
+
+  return clasificacion;
+
+}
+
+
+// ==========================================
+// MOSTRAR CLASIFICACIÓN
+// ==========================================
+
+function mostrarTablaClasificacion(contenedor, clasificacion) {
+
+  contenedor.replaceChildren();
+
+  const titulo = document.createElement("h3");
+
+  titulo.textContent = "🏆 Clasificación de Apuestas Polares";
+
+  contenedor.appendChild(titulo);
+
+  const participantes = clasificacion.filter(
+    jugador => !jugador.fueraConcurso
+  );
+
+  if (!participantes.length) {
+
+    const aviso = document.createElement("p");
+
+    aviso.textContent = "No hay participantes en competición.";
+
+    contenedor.appendChild(aviso);
+
+  }
+
+  clasificacion.forEach(jugador => {
+
+    const registro = document.createElement("div");
+
+    registro.className = "ap-registro";
+
+    const posicion = participantes.findIndex(
+      p => p.puntosDecimas === jugador.puntosDecimas
+    ) + 1;
+
+    const encabezado = document.createElement("strong");
+
+    encabezado.textContent = jugador.fueraConcurso
+      ? `${jugador.usuario} · Fuera de concurso`
+      : `${posicion === 1 ? "🏆" : posicion + "."} ${jugador.usuario}`;
+
+    const detalle = document.createElement("p");
+
+    detalle.textContent =
+      `${jugador.puntosDecimas / 10} fichas finales · ` +
+      `${jugador.aciertos}/${jugador.apuestas} aciertos`;
+
+    registro.append(encabezado, detalle);
+
+    contenedor.appendChild(registro);
+
+  });
+
+}
+
+
+// ==========================================
+// CARGAR CLASIFICACIÓN PUBLICADA
+// ==========================================
+
+async function pintarClasificacion() {
+
+  const contenedor = $("ap-clasificacion");
+
+  contenedor.replaceChildren();
+
+  if (config?.fase !== "resuelto") return;
+
+  const uid = auth.currentUser?.uid;
+
+  try {
+
+    const snapshot = await getDocFromServer(
+      doc(db, "casino_polar_2026", "resultados")
+    );
+
+    if (!uid || auth.currentUser?.uid !== uid) return;
+
+    if (!snapshot.exists()) return;
+
+    mostrarTablaClasificacion(
+      contenedor,
+      snapshot.data().clasificacion
+    );
+
+  } catch (error) {
+
+    console.error(error);
+
+    contenedor.textContent =
+      "No se ha podido cargar la clasificación.";
+
+  }
+
+}
+
+  // NAVEGACIÓN
+
+  selector.addEventListener("change", () => {
+
+    seleccionado = null;
+
+    pintarCandidatos();
+
+  });
+
+  $("ap-fichas").addEventListener(
+    "input", actualizarOperacion
+  );
+
+  entrada.disabled = false;
+
+  entrada.addEventListener("click", () => {
+
+    portada.style.display = "none";
+
+    panel.hidden = false;
+
+    cargarApuestas();
+
+    window.scrollTo({ top: 0, behavior: "smooth" });
+
+  });
+
+  $("ap-volver").addEventListener("click", () => {
+
+    panel.hidden = true;
+
+    portada.style.removeProperty("display");
+
+  });
+
+  onAuthStateChanged(auth, () => {
+
+    panel.hidden = true;
+
+    portada.style.removeProperty("display");
+
+    misApuestas = {};
+    gastado = 0;
+    config = null;
+    seleccionado = null;
+
+  });
+
+})();
+
+/* ==========================================
+   MINIJUEGOS POLARES
+========================================== */
+
+(() => {
+
+  const casino = document.getElementById("casino-polar");
+  const portada = casino?.querySelector(".casino-polar-portada");
+
+  if (!portada || document.getElementById("minijuegosPolarPanel")) return;
+
+  const panel = document.createElement("div");
+
+  panel.id = "minijuegosPolarPanel";
+  panel.hidden = true;
+
+  panel.innerHTML = `
+    <button class="btn mg-btn" id="mg-volver" type="button">
+      ← Volver al casino
+    </button>
+
+    <h2 id="mg-titulo"></h2>
+
+    <div id="mg-contenido"></div>
+  `;
+
+  casino.appendChild(panel);
+
+  const contenido = panel.querySelector("#mg-contenido");
+  const titulo = panel.querySelector("#mg-titulo");
+
+  let animacion = null;
+
+  function parar() {
+
+    if (animacion !== null) clearInterval(animacion);
+
+    animacion = null;
+
+  }
+
+  function cerrar() {
+
+    parar();
+
+    panel.hidden = true;
+
+    portada.style.removeProperty("display");
+
+  }
+
+  function mezclar(lista) {
+
+    const copia = [...lista];
+
+    for (let i = copia.length - 1; i > 0; i--) {
+
+      const j = Math.floor(Math.random() * (i + 1));
+
+      [copia[i], copia[j]] = [copia[j], copia[i]];
+
+    }
+
+    return copia;
+
+  }
+
+  /* ==========================================
+   ESTADÍSTICAS Y CLASIFICACIONES POLARES
+========================================== */
+
+const estadisticasPolar = document.createElement("section");
+
+estadisticasPolar.id = "mg-estadisticas";
+
+estadisticasPolar.innerHTML = `
+  <div class="mg-est-cabecera">
+    <h3>Estadísticas del juego</h3>
+
+    <button class="btn mg-btn" id="mg-est-actualizar" type="button">
+      Actualizar
+    </button>
+  </div>
+
+  <div id="mg-est-datos"></div>
+`;
+
+panel.appendChild(estadisticasPolar);
+
+const datosEstadisticasPolar =
+  estadisticasPolar.querySelector("#mg-est-datos");
+
+let juegoActivoPolar = null;
+let revisionPolar = 0;
+
+const escaparPolar = valor =>
+  String(valor ?? "").replace(/[&<>"']/g, c => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[c]);
+
+
+function formatoPuntosPolar(juego, puntos) {
+
+  const unidad = (n, singular, plural) =>
+    n + " " + (n === 1 ? singular : plural);
+
+  switch (juego) {
+
+    case "rompehielos":
+      return unidad(puntos / 10, "pez", "peces");
+
+    case "mayormenor":
+      return unidad(puntos, "acierto", "aciertos");
+
+    case "golpeapinguino":
+      return unidad(puntos / 10, "acierto", "aciertos");
+
+    case "penaltis":
+      return unidad(puntos / 100, "gol", "goles");
+
+    case "salto":
+      return unidad(puntos / 10, "obstáculo", "obstáculos");
+
+    default:
+      return puntos + " pts";
+
+  }
+}
+
+
+function compararPolar(juego, a, b) {
+
+  return juego === "padel"
+
+    ? b.victorias - a.victorias
+      || b.diferencia - a.diferencia
+
+    : b.record - a.record;
+
+}
+
+
+async function cargarEstadisticasPolar(juego) {
+
+  juegoActivoPolar = juego;
+
+  const revision = ++revisionPolar;
+  const usuario = auth.currentUser;
+
+  datosEstadisticasPolar.textContent =
+    "Cargando estadísticas…";
+
+  if (!usuario) {
+    datosEstadisticasPolar.textContent =
+      "Inicia sesión para consultar tus estadísticas.";
+    return;
+  }
+
+  const uid = usuario.uid;
+
+  const vigente = () =>
+    revision === revisionPolar &&
+    auth.currentUser?.uid === uid &&
+    !panel.hidden;
+
+  try {
+
+    const [personal, general] = await Promise.all([
+
+      getDocFromServer(
+        doc(
+          db,
+          "casino_minijuegos_historial_2026",
+          uid,
+          "juegos",
+          juego
+        )
+      ),
+
+      getDocsFromServer(
+        collection(
+          db,
+          "casino_minijuegos_2026",
+          juego,
+          "jugadores"
+        )
+      )
+
+    ]);
+
+    if (!vigente()) return;
+
+    const mi = personal.exists()
+      ? personal.data()
+      : {
+          record: 0,
+          partidas: 0,
+          victorias: 0,
+          derrotas: 0,
+          diferencia: 0,
+          historial: []
+        };
+
+    const filas = general.docs.map(d => ({
+      ...d.data(),
+      uid: d.id
+    }));
+
+    filas.sort((a, b) =>
+
+      compararPolar(juego, a, b)
+
+      || String(a.usuario).localeCompare(
+        String(b.usuario),
+        "es"
+      )
+
+    );
+
+    let puesto = null;
+
+    filas.forEach((f, i) => {
+
+      f.puesto =
+        i && compararPolar(juego, filas[i - 1], f) === 0
+
+          ? filas[i - 1].puesto
+          : i + 1;
+
+      if (f.uid === uid) puesto = f.puesto;
+
+    });
+
+    const padel = juego === "padel";
+
+    const metrica = (titulo, valor) => `
+      <div class="mg-est-metrica">
+        <span>${titulo}</span>
+        <strong>${escaparPolar(valor)}</strong>
+      </div>
+    `;
+
+    const signo = n => n > 0 ? "+" + n : String(n);
+
+    const metricas = (
+
+      padel
+
+        ? metrica("Victorias", mi.victorias)
+          + metrica("Derrotas", mi.derrotas)
+          + metrica("Diferencia", signo(mi.diferencia))
+
+        : metrica(
+            "Récord personal",
+            mi.partidas
+              ? formatoPuntosPolar(juego, mi.record)
+              : "—"
+          )
+
+    )
+
+    + metrica("Partidas jugadas", mi.partidas)
+
+    + metrica(
+        "Posición",
+        puesto === null
+          ? "—"
+          : puesto + "º de " + filas.length
+      );
+
+
+    const orden = filas.map(f => `
+
+      <div class="mg-est-fila ${f.uid === uid ? "mg-est-yo" : ""}">
+
+        <span class="mg-est-pos">
+          ${["🥇", "🥈", "🥉"][f.puesto - 1] || f.puesto + "º"}
+        </span>
+
+        <strong class="mg-est-nombre">
+          ${escaparPolar(f.usuario)}
+          ${f.uid === uid ? "(Tú)" : ""}
+        </strong>
+
+        <span>
+          ${
+            padel
+              ? escaparPolar(
+                  f.victorias + " V · " +
+                  f.derrotas + " D · " +
+                  signo(f.diferencia)
+                )
+              : escaparPolar(
+                  formatoPuntosPolar(juego, f.record)
+                )
+          }
+        </span>
+
+      </div>
+
+    `).join("");
+
+
+    const historial = mi.historial.map(p => {
+
+      const fecha = p.fecha?.toDate?.();
+
+      const etiqueta = fecha && !isNaN(fecha.getTime())
+
+        ? fecha.toLocaleString("es-ES", {
+            day: "2-digit",
+            month: "2-digit",
+            hour: "2-digit",
+            minute: "2-digit"
+          })
+
+        : "—";
+
+      const resultado = padel
+
+        ? (p.puntos === 500 ? "Victoria" : "Derrota")
+          + " · " + p.puntos / 100 + "–" + p.rival
+
+        : formatoPuntosPolar(juego, p.puntos);
+
+      return `
+        <div class="mg-est-fila">
+
+          <span>${escaparPolar(etiqueta)}</span>
+
+          <strong>
+            ${escaparPolar(resultado)}
+            ${!padel && p.puntos === mi.record ? " 🏆" : ""}
+          </strong>
+
+        </div>
+      `;
+
+    }).join("");
+
+
+    datosEstadisticasPolar.innerHTML = `
+
+      <div class="mg-est-metricas">
+        ${metricas}
+      </div>
+
+      <div class="mg-est-grid">
+
+        <div class="mg-est-bloque">
+
+          <h3>🏆 Clasificación</h3>
+
+          ${padel
+            ? '<p class="mg-info">Victorias, derrotas y diferencia de tantos.</p>'
+            : ''
+          }
+
+          ${orden || '<p>Todavía no hay resultados.</p>'}
+
+        </div>
+
+        <div class="mg-est-bloque">
+
+          <h3>Mis últimas partidas</h3>
+
+          ${historial || '<p>Todavía no has completado ninguna partida.</p>'}
+
+        </div>
+
+      </div>
+
+    `;
+
+  } catch (error) {
+
+    console.error("Error cargando estadísticas:", error);
+
+    if (vigente()) {
+      datosEstadisticasPolar.textContent =
+        "No se pudieron cargar las estadísticas. Pulsa Actualizar.";
+    }
+
+  }
+}
+
+
+estadisticasPolar.querySelector("#mg-est-actualizar").onclick = () => {
+
+  if (juegoActivoPolar) {
+    cargarEstadisticasPolar(juegoActivoPolar);
+  }
+
+};
+
+  /* ==========================================
+   GUARDADO DE MINIJUEGOS POLARES
+========================================== */
+
+async function guardarResultadoPolar(juego, puntos, rival = 0) {
+
+  const cuenta = auth.currentUser;
+
+  if (!cuenta) return;
+
+  const usuario = Object.keys(loginMap).find(
+    nombre => loginMap[nombre].email === cuenta.email
+  );
+
+  if (!usuario) return;
+
+  const uid = cuenta.uid;
+
+  const estado = contenido.querySelector(".mg-estado");
+
+  const refHistorial = doc(
+    db,
+    "casino_minijuegos_historial_2026",
+    uid,
+    "juegos",
+    juego
+  );
+
+  const refClasificacion = doc(
+    db,
+    "casino_minijuegos_2026",
+    juego,
+    "jugadores",
+    uid
+  );
+
+  const partida = {
+    puntos,
+    rival,
+    fecha: new Date()
+  };
+
+  if (estado) {
+    estado.textContent += " · Guardando...";
+  }
+
+  try {
+
+    await runTransaction(db, async transaccion => {
+
+      const snapshot = await transaccion.get(refHistorial);
+
+      const anterior = snapshot.exists()
+        ? snapshot.data()
+        : {
+            record: 0,
+            partidas: 0,
+            victorias: 0,
+            derrotas: 0,
+            diferencia: 0,
+            historial: []
+          };
+
+      const esPadel = juego === "padel";
+
+      const resumen = {
+        usuario,
+
+        record: Math.max(anterior.record, puntos),
+
+        partidas: anterior.partidas + 1,
+
+        victorias: esPadel
+          ? anterior.victorias + (puntos === 500 ? 1 : 0)
+          : 0,
+
+        derrotas: esPadel
+          ? anterior.derrotas + (puntos === 500 ? 0 : 1)
+          : 0,
+
+        diferencia: esPadel
+          ? anterior.diferencia + puntos / 100 - rival
+          : 0
+      };
+
+      const historial = [
+        partida,
+        ...anterior.historial
+      ].slice(0, 10);
+
+      transaccion.set(refHistorial, {
+        ...resumen,
+        historial
+      });
+
+      transaccion.set(refClasificacion, resumen);
+
+    });
+
+    if (
+  juegoActivoPolar === juego &&
+  !panel.hidden &&
+  auth.currentUser?.uid === uid
+) {
+  cargarEstadisticasPolar(juego);
+}
+
+    if (estado && estado.isConnected) {
+      estado.textContent = estado.textContent.replace(
+        " · Guardando...",
+        " · ✅ Resultado guardado"
+      );
+    }
+
+  } catch (error) {
+
+    console.error("Error guardando minijuego:", error);
+
+    if (estado && estado.isConnected) {
+      estado.textContent = estado.textContent.replace(
+        " · Guardando...",
+        " · ⚠️ No se ha podido guardar el resultado"
+      );
+    }
+
+  }
+}
+
+
+  /* ========================================
+     TRAGAPINGÜINOS
+  ======================================== */
+
+  function tragapinguinos() {
+
+    parar();
+
+    titulo.textContent = "🎰 Tragapingüinos";
+
+    contenido.innerHTML = `
+
+      <p class="mg-info">
+        Tienes 10 tiradas gratuitas.
+        Una pareja suma 10 puntos y tres símbolos
+        iguales suman 50.
+      </p>
+
+      <div class="mg-marcador">
+
+        <strong id="mg-puntos">0 puntos</strong>
+
+        <span id="mg-turnos">10 tiradas restantes</span>
+
+      </div>
+
+      <div class="mg-reels">
+
+        <span>🐧</span>
+        <span>🏆</span>
+        <span>🐟</span>
+
+      </div>
+
+      <p class="mg-estado" aria-live="polite">
+        Pulsa girar para comenzar.
+      </p>
+
+      <div class="mg-controles">
+
+        <button class="btn mg-btn" id="mg-girar" type="button">
+          Girar
+        </button>
+
+        <button class="btn mg-btn" id="mg-reiniciar" type="button">
+          Nueva partida
+        </button>
+
+      </div>
+
+    `;
+
+    const simbolos = ["🐧", "🏆", "🐟", "🧊", "❄️", "🍗"];
+
+    const casillas = [
+      ...contenido.querySelectorAll(".mg-reels span")
+    ];
+
+    const girar = contenido.querySelector("#mg-girar");
+
+    const estado = contenido.querySelector(".mg-estado");
+
+    let puntos = 0;
+    let restantes = 10;
+
+    const aleatorio = () =>
+      simbolos[Math.floor(Math.random() * simbolos.length)];
+
+    girar.addEventListener("click", () => {
+
+      if (!restantes || animacion !== null) return;
+
+      girar.disabled = true;
+
+      restantes--;
+
+      estado.textContent = "Girando…";
+
+      let vueltas = 0;
+
+      animacion = setInterval(() => {
+
+        casillas.forEach(c => {
+          c.textContent = aleatorio();
+        });
+
+        if (++vueltas < 12) return;
+
+        parar();
+
+        const distintos = new Set(
+          casillas.map(c => c.textContent)
+        ).size;
+
+        const premio = distintos === 1
+          ? 50 : distintos === 2 ? 10 : 0;
+
+        puntos += premio;
+
+        contenido.querySelector("#mg-puntos").textContent =
+          puntos + " puntos";
+
+        contenido.querySelector("#mg-turnos").textContent =
+          restantes + " tiradas restantes";
+
+        estado.textContent =
+          (
+            premio === 50
+              ? "¡Trío! +50 puntos"
+              : premio === 10
+                ? "¡Pareja! +10 puntos"
+                : "Sin combinación."
+          )
+          + (!restantes ? " Partida terminada." : "");
+
+        girar.disabled = restantes === 0;
+
+        if (restantes === 0) guardarResultadoPolar("tragapinguinos", puntos);
+
+      }, 90);
+
+    });
+
+    contenido.querySelector("#mg-reiniciar")
+      .addEventListener("click", tragapinguinos);
+
+  }
+
+
+  /* ========================================
+     ROMPEHIELOS
+  ======================================== */
+
+  function rompehielos() {
+
+    parar();
+
+    titulo.textContent = "🧊 Rompehielos";
+
+    contenido.innerHTML = `
+
+      <p class="mg-info">
+        Hay 20 peces y 5 trampas.
+        Cada pez suma 10 puntos.
+        Si encuentras una trampa, termina la partida.
+      </p>
+
+      <div class="mg-marcador">
+
+        <strong id="mg-hielo-puntos">0 puntos</strong>
+
+        <span id="mg-peces">0/20 peces</span>
+
+      </div>
+
+      <div class="mg-hielo"></div>
+
+      <p class="mg-estado" aria-live="polite">
+        Elige un bloque de hielo.
+      </p>
+
+      <button class="btn mg-btn" id="mg-hielo-reiniciar" type="button">
+        Nueva partida
+      </button>
+
+    `;
+
+    const tablero = contenido.querySelector(".mg-hielo");
+
+    const trampas = new Set(
+      mezclar(Array.from({ length: 25 }, (_, i) => i))
+        .slice(0, 5)
+    );
+
+    const estado = contenido.querySelector(".mg-estado");
+
+    const bloques = [];
+
+    let peces = 0;
+    let terminado = false;
+
+    function terminar(mensaje) {
+
+      terminado = true;
+
+      estado.textContent = mensaje;
+    guardarResultadoPolar("rompehielos", peces * 10);
+
+      bloques.forEach((b, i) => {
+
+        b.disabled = true;
+
+        if (trampas.has(i)) {
+
+          b.textContent = "💥";
+
+          b.classList.add("mg-trampa");
+
+        }
+
+      });
+
+    }
+
+    for (let i = 0; i < 25; i++) {
+
+      const b = document.createElement("button");
+
+      b.type = "button";
+      b.className = "mg-bloque";
+      b.textContent = "🧊";
+
+      b.setAttribute("aria-label", "Bloque " + (i + 1));
+
+      b.addEventListener("click", () => {
+
+        if (terminado || b.disabled) return;
+
+        b.disabled = true;
+
+        if (trampas.has(i)) {
+
+          terminar(
+            "¡Trampa! Terminaste con " +
+            peces * 10 + " puntos."
+          );
+
+          return;
+
+        }
+
+        peces++;
+
+        b.textContent = "🐟";
+
+        b.classList.add("mg-pez");
+
+        b.setAttribute("aria-label", "Pez descubierto");
+
+        contenido.querySelector("#mg-hielo-puntos").textContent =
+          peces * 10 + " puntos";
+
+        contenido.querySelector("#mg-peces").textContent =
+          peces + "/20 peces";
+
+        estado.textContent = "¡Pez encontrado! +10 puntos.";
+
+        if (peces === 20) {
+
+          terminar("¡Isla conquistada! 200 puntos.");
+
+        }
+
+      });
+
+      bloques.push(b);
+
+      tablero.appendChild(b);
+
+    }
+
+    contenido.querySelector("#mg-hielo-reiniciar")
+      .addEventListener("click", rompehielos);
+
+  }
+
+
+  /* ========================================
+     MAYOR O MENOR
+  ======================================== */
+
+  function mayorMenor() {
+
+    parar();
+
+    titulo.textContent = "🃏 Mayor o menor";
+
+    contenido.innerHTML = `
+
+      <p class="mg-info">
+        Adivina si la siguiente carta será mayor o menor.
+        El as vale 1; J, Q y K valen 11, 12 y 13.
+        Un empate no rompe la racha.
+      </p>
+
+      <div class="mg-marcador">
+
+        <strong id="mg-racha">Racha: 0</strong>
+
+        <span id="mg-cartas-restantes"></span>
+
+      </div>
+
+      <div class="mg-carta">
+
+        <span id="mg-valor"></span>
+
+        <span id="mg-palo"></span>
+
+      </div>
+
+      <p class="mg-estado" aria-live="polite">
+        ¿Cuál será la siguiente carta?
+      </p>
+
+      <div class="mg-controles">
+
+        <button class="btn mg-btn" id="mg-mayor" type="button">
+          ↑ Mayor
+        </button>
+
+        <button class="btn mg-btn" id="mg-menor" type="button">
+          ↓ Menor
+        </button>
+
+        <button class="btn mg-btn" id="mg-carta-reiniciar" type="button">
+          Nueva partida
+        </button>
+
+      </div>
+
+    `;
+
+    const baraja = mezclar(
+
+      ["♠", "♥", "♣", "♦"].flatMap(palo =>
+
+        Array.from({ length: 13 }, (_, i) => ({
+          palo: palo,
+          valor: i + 1
+        }))
+
+      )
+
+    );
+
+    let carta = baraja.pop();
+    let racha = 0;
+    let terminado = false;
+
+    const mayor = contenido.querySelector("#mg-mayor");
+
+    const menor = contenido.querySelector("#mg-menor");
+
+    const estado = contenido.querySelector(".mg-estado");
+
+    function pintarCarta() {
+
+      contenido.querySelector("#mg-valor").textContent =
+        ({
+          1: "A",
+          11: "J",
+          12: "Q",
+          13: "K"
+        })[carta.valor] || carta.valor;
+
+      contenido.querySelector("#mg-palo").textContent =
+        carta.palo;
+
+      contenido.querySelector(".mg-carta")
+        .classList.toggle(
+          "mg-roja",
+          ["♥", "♦"].includes(carta.palo)
+        );
+
+      contenido.querySelector("#mg-racha").textContent =
+        "Racha: " + racha;
+
+      contenido.querySelector("#mg-cartas-restantes").textContent =
+        baraja.length + " cartas restantes";
+
+    }
+
+    function terminar(mensaje) {
+
+      terminado = true;
+
+      mayor.disabled = true;
+      menor.disabled = true;
+
+      estado.textContent = mensaje;
+    guardarResultadoPolar("mayormenor", racha);
+
+    }
+
+    function jugar(direccion) {
+
+      if (terminado || !baraja.length) return;
+
+      const siguiente = baraja.pop();
+
+      const diferencia = siguiente.valor - carta.valor;
+
+      carta = siguiente;
+
+      if (diferencia === 0) {
+
+        estado.textContent = "¡Empate! La racha continúa.";
+
+      } else if (Math.sign(diferencia) === direccion) {
+
+        racha++;
+
+        estado.textContent = "¡Correcto! +1 acierto.";
+
+      } else {
+
+        pintarCarta();
+
+        terminar("¡Fallaste! Racha final: " + racha);
+
+        return;
+
+      }
+
+      pintarCarta();
+
+      if (!baraja.length) {
+
+        terminar("¡Baraja completada! Racha final: " + racha);
+
+      }
+
+    }
+
+    mayor.addEventListener("click", () => jugar(1));
+
+    menor.addEventListener("click", () => jugar(-1));
+
+    contenido.querySelector("#mg-carta-reiniciar")
+      .addEventListener("click", mayorMenor);
+
+    pintarCarta();
+
+  }
+
+  /* ==========================================
+   CARRERA DE PINGÜINOS
+========================================== */
+
+function carreraPinguinos() {
+
+  parar();
+
+  titulo.textContent = "🐧 Carrera de pingüinos";
+
+  contenido.innerHTML = `
+
+    <p class="mg-info">
+      Alterna los botones izquierdo y derecho para avanzar.
+      Cuanto mejor sea tu posición y tu tiempo,
+      más puntos consigues.
+    </p>
+
+    <div class="mg-marcador">
+      <strong id="mg-carrera-puntos">0 puntos</strong>
+      <span id="mg-carrera-tiempo">12,0 s</span>
+    </div>
+
+    <div id="mg-pistas"></div>
+
+    <p class="mg-estado" aria-live="polite">
+      Pulsa comenzar.
+    </p>
+
+    <div class="mg-controles mg-carrera-controles">
+
+      <button class="btn mg-btn" id="mg-izquierda"
+              type="button" disabled>
+        ❮ Izquierda
+      </button>
+
+      <button class="btn mg-btn" id="mg-derecha"
+              type="button" disabled>
+        Derecha ❯
+      </button>
+
+      <button class="btn mg-btn" id="mg-carrera-inicio"
+              type="button">
+        Comenzar
+      </button>
+
+      <button class="btn mg-btn" id="mg-carrera-nueva"
+              type="button">
+        Nueva partida
+      </button>
+
+    </div>
+
+  `;
+
+  const pistas = contenido.querySelector("#mg-pistas");
+
+  const nombres = [
+    "Tú",
+    "Pingüino azul",
+    "Pingüino rojo",
+    "Pingüino dorado"
+  ];
+
+  const colores = [
+    "#8eeaff",
+    "#6b9cff",
+    "#ff9c9c",
+    "#f9d476"
+  ];
+
+  const posiciones = [0, 0, 0, 0];
+
+  const corredores = [];
+
+  nombres.forEach((nombre, i) => {
+
+    const fila = document.createElement("div");
+    fila.className = "mg-pista-fila";
+
+    const etiqueta = document.createElement("span");
+    etiqueta.textContent = nombre;
+
+    const pista = document.createElement("div");
+    pista.className = "mg-pista";
+
+    const corredor = document.createElement("span");
+    corredor.className = "mg-corredor";
+    corredor.textContent = "🐧";
+    corredor.style.backgroundColor = colores[i];
+
+    pista.appendChild(corredor);
+
+    fila.append(etiqueta, pista);
+
+    pistas.appendChild(fila);
+
+    corredores.push(corredor);
+
+  });
+
+  function pintar() {
+
+    corredores.forEach((c, i) => {
+
+      c.style.left = posiciones[i] + "%";
+
+      c.style.transform =
+        "translateX(-" + posiciones[i] + "%)";
+
+    });
+
+  }
+
+  const izq = contenido.querySelector("#mg-izquierda");
+
+  const der = contenido.querySelector("#mg-derecha");
+
+  const comenzar = contenido.querySelector("#mg-carrera-inicio");
+
+  const estado = contenido.querySelector(".mg-estado");
+
+  let inicio = 0;
+  let ultimo = "";
+  let jugando = false;
+
+  function finalizar(completada) {
+
+    if (!jugando) return;
+
+    jugando = false;
+
+    parar();
+
+    izq.disabled = der.disabled = true;
+
+    const tiempo = Math.min(12000, Date.now() - inicio);
+
+    const puesto = 1 + posiciones.slice(1)
+      .filter(p => p >= 100).length;
+
+    const puntos = completada
+      ? Math.max(
+          100,
+          1000 - Math.round(tiempo / 20) - (puesto - 1) * 100
+        )
+      : Math.floor(posiciones[0]);
+
+    contenido.querySelector("#mg-carrera-puntos").textContent =
+      puntos + " puntos";
+
+    estado.textContent = completada
+      ? "¡Meta! Puesto " + puesto + " de 4 · " +
+        (tiempo / 1000).toFixed(2) + " s"
+      : "Tiempo agotado. Llegaste al " + posiciones[0] + "%.";
+    guardarResultadoPolar("carrera", puntos);
+
+  }
+
+  function avanzar(lado) {
+
+    if (!jugando || lado === ultimo) return;
+
+    if (Date.now() - inicio >= 12000) {
+
+      finalizar(false);
+
+      return;
+
+    }
+
+    ultimo = lado;
+
+    estado.textContent = lado === "izq"
+      ? "Ahora pulsa derecha."
+      : "Ahora pulsa izquierda.";
+
+    posiciones[0] = Math.min(100, posiciones[0] + 4);
+
+    pintar();
+
+    if (posiciones[0] === 100) finalizar(true);
+
+  }
+
+  izq.addEventListener("click", () => avanzar("izq"));
+
+  der.addEventListener("click", () => avanzar("der"));
+
+  comenzar.addEventListener("click", () => {
+
+    if (jugando) return;
+
+    comenzar.disabled = true;
+
+    izq.disabled = der.disabled = false;
+
+    inicio = Date.now();
+
+    jugando = true;
+
+    estado.textContent = "¡Vamos! Alterna izquierda y derecha.";
+
+    animacion = setInterval(() => {
+
+      const restante = Math.max(
+        0, 12000 - (Date.now() - inicio)
+      );
+
+      contenido.querySelector("#mg-carrera-tiempo").textContent =
+        (restante / 1000).toFixed(1) + " s";
+
+      if (!restante) {
+
+        finalizar(false);
+
+        return;
+
+      }
+
+      for (let i = 1; i < 4; i++) {
+
+        posiciones[i] = Math.min(
+          100,
+          posiciones[i] + 1.2 + Math.random() * 1.1
+        );
+
+      }
+
+      pintar();
+
+    }, 120);
+
+  });
+
+  contenido.querySelector("#mg-carrera-nueva")
+    .addEventListener("click", carreraPinguinos);
+
+  pintar();
+
+}
+
+
+/* ==========================================
+   GOLPEA AL PINGÜINO
+========================================== */
+
+function golpeaPinguino() {
+
+  parar();
+
+  titulo.textContent = "🔨 Golpea al pingüino";
+
+  contenido.innerHTML = `
+
+    <p class="mg-info">
+      Tienes 30 segundos. Pulsa cada pingüino
+      antes de que desaparezca.
+      Cada acierto suma 10 puntos.
+    </p>
+
+    <div class="mg-marcador">
+      <strong id="mg-golpea-puntos">0 puntos</strong>
+      <span id="mg-golpea-tiempo">30 s</span>
+    </div>
+
+    <div class="mg-agujeros"></div>
+
+    <p class="mg-estado" aria-live="polite">
+      Pulsa comenzar.
+    </p>
+
+    <div class="mg-controles">
+
+      <button class="btn mg-btn" id="mg-golpea-inicio"
+              type="button">
+        Comenzar
+      </button>
+
+      <button class="btn mg-btn" id="mg-golpea-nueva"
+              type="button">
+        Nueva partida
+      </button>
+
+    </div>
+
+  `;
+
+  const tablero = contenido.querySelector(".mg-agujeros");
+
+  const estado = contenido.querySelector(".mg-estado");
+
+  const botones = [];
+
+  let puntos = 0;
+  let objetivo = -1;
+  let anterior = -1;
+  let inicio = 0;
+  let jugando = false;
+
+  function finalizar() {
+
+    if (!jugando) return;
+
+    jugando = false;
+
+    parar();
+
+    objetivo = -1;
+
+    botones.forEach(b => {
+
+      b.textContent = "";
+
+      b.classList.remove("mg-activo");
+
+      b.disabled = true;
+
+    });
+
+    contenido.querySelector("#mg-golpea-tiempo").textContent =
+      "0 s";
+
+    estado.textContent =
+      "¡Tiempo! Puntuación final: " + puntos;
+    guardarResultadoPolar("golpeapinguino", puntos);
+
+  }
+
+  function aparecer() {
+
+    botones.forEach(b => {
+
+      b.textContent = "";
+
+      b.classList.remove("mg-activo");
+
+    });
+
+    do {
+
+      objetivo = Math.floor(Math.random() * 9);
+
+    } while (objetivo === anterior);
+
+    anterior = objetivo;
+
+    botones[objetivo].textContent = "🐧";
+
+    botones[objetivo].classList.add("mg-activo");
+
+  }
+
+  for (let i = 0; i < 9; i++) {
+
+    const b = document.createElement("button");
+
+    b.type = "button";
+    b.className = "mg-agujero";
+    b.disabled = true;
+
+    b.setAttribute("aria-label", "Objetivo " + (i + 1));
+
+    b.addEventListener("click", () => {
+
+      if (!jugando) return;
+
+      if (Date.now() - inicio >= 30000) {
+
+        finalizar();
+
+        return;
+
+      }
+
+      if (i !== objetivo) return;
+
+      objetivo = -1;
+
+      puntos += 10;
+
+      b.textContent = "❄️";
+
+      b.classList.remove("mg-activo");
+
+      contenido.querySelector("#mg-golpea-puntos").textContent =
+        puntos + " puntos";
+
+      estado.textContent = "¡Acierto! +10 puntos";
+
+    });
+
+    botones.push(b);
+
+    tablero.appendChild(b);
+
+  }
+
+  contenido.querySelector("#mg-golpea-inicio")
+    .addEventListener("click", e => {
+
+      if (jugando) return;
+
+      e.currentTarget.disabled = true;
+
+      inicio = Date.now();
+
+      jugando = true;
+
+      botones.forEach(b => b.disabled = false);
+
+      estado.textContent = "¡Atrapa al pingüino!";
+
+      aparecer();
+
+      animacion = setInterval(() => {
+
+        const restante = Math.max(
+          0, 30000 - (Date.now() - inicio)
+        );
+
+        contenido.querySelector("#mg-golpea-tiempo").textContent =
+          Math.ceil(restante / 1000) + " s";
+
+        if (!restante) finalizar();
+
+        else aparecer();
+
+      }, 650);
+
+    });
+
+  contenido.querySelector("#mg-golpea-nueva")
+    .addEventListener("click", golpeaPinguino);
+
+}
+
+
+/* ==========================================
+   RULETA POLAR
+========================================== */
+
+function ruletaPolar() {
+
+  parar();
+
+  titulo.textContent = "🎡 Ruleta Polar";
+
+  contenido.innerHTML = `
+
+    <p class="mg-info">
+      10 tiradas gratuitas.
+      Acierta un color azul o rojo (+20),
+      blanco (+50) o un número exacto (+100).
+    </p>
+
+    <div class="mg-marcador">
+      <strong id="mg-ruleta-puntos">0 puntos</strong>
+      <span id="mg-ruleta-turnos">10 tiradas restantes</span>
+    </div>
+
+    <div class="mg-ruleta-marco">
+
+      <div class="mg-puntero"></div>
+
+      <div class="mg-ruleta-disco"></div>
+
+    </div>
+
+    <label for="mg-ruleta-eleccion">
+      Tu predicción
+    </label>
+
+    <select id="mg-ruleta-eleccion" class="mg-select">
+
+      <optgroup label="Colores">
+
+        <option value="azul">🔵 Azul</option>
+        <option value="rojo">🔴 Rojo</option>
+        <option value="blanco">⚪ Blanco</option>
+
+      </optgroup>
+
+      <optgroup id="mg-ruleta-numeros" label="Números">
+      </optgroup>
+
+    </select>
+
+    <p class="mg-estado" aria-live="polite">
+      Elige tu predicción.
+    </p>
+
+    <div class="mg-controles">
+
+      <button class="btn mg-btn" id="mg-ruleta-girar"
+              type="button">
+        Girar ruleta
+      </button>
+
+      <button class="btn mg-btn" id="mg-ruleta-nueva"
+              type="button">
+        Nueva partida
+      </button>
+
+    </div>
+
+  `;
+
+  const colores = [
+    "azul", "rojo", "azul", "rojo",
+    "blanco", "azul", "rojo", "azul",
+    "rojo", "blanco", "azul", "rojo"
+  ];
+
+  const fondos = {
+    azul: "#176eac",
+    rojo: "#b9384e",
+    blanco: "#e8faff"
+  };
+
+  const disco = contenido.querySelector(".mg-ruleta-disco");
+
+  const numeros = contenido.querySelector("#mg-ruleta-numeros");
+
+  disco.style.background =
+    "conic-gradient(" +
+
+    colores.map((c, i) =>
+      fondos[c] + " " + i * 30 + "deg " +
+      (i + 1) * 30 + "deg"
+    ).join(",") +
+
+    ")";
+
+  colores.forEach((c, i) => {
+
+    const a = (i * 30 + 15) * Math.PI / 180;
+
+    const numero = document.createElement("span");
+
+    numero.textContent = i + 1;
+
+    numero.style.left =
+      (50 + 37 * Math.sin(a)) + "%";
+
+    numero.style.top =
+      (50 - 37 * Math.cos(a)) + "%";
+
+    numero.style.color =
+      c === "blanco" ? "#08263d" : "#fff";
+
+    disco.appendChild(numero);
+
+    const opcion = document.createElement("option");
+
+    opcion.value = "n" + (i + 1);
+
+    opcion.textContent = (i + 1) + " · " + c;
+
+    numeros.appendChild(opcion);
+
+  });
+
+  const select = contenido.querySelector("#mg-ruleta-eleccion");
+
+  const girar = contenido.querySelector("#mg-ruleta-girar");
+
+  const estado = contenido.querySelector(".mg-estado");
+
+  let puntos = 0;
+  let restantes = 10;
+  let rotacion = 0;
+
+  girar.addEventListener("click", () => {
+
+    if (!restantes || animacion !== null) return;
+
+    const eleccion = select.value;
+
+    girar.disabled = select.disabled = true;
+
+    restantes--;
+
+    estado.textContent = "Girando…";
+
+    const indice = Math.floor(Math.random() * 12);
+
+    const destino = (360 - (indice * 30 + 15)) % 360;
+
+    const actual = ((rotacion % 360) + 360) % 360;
+
+    rotacion += 1440 + (destino - actual + 360) % 360;
+
+    disco.style.transform =
+      "rotate(" + rotacion + "deg)";
+
+    animacion = setInterval(() => {
+
+      parar();
+
+      const color = colores[indice];
+
+      const premio =
+        eleccion === "n" + (indice + 1)
+          ? 100
+          : eleccion === color
+            ? (color === "blanco" ? 50 : 20)
+            : 0;
+
+      puntos += premio;
+
+      contenido.querySelector("#mg-ruleta-puntos").textContent =
+        puntos + " puntos";
+
+      contenido.querySelector("#mg-ruleta-turnos").textContent =
+        restantes + " tiradas restantes";
+
+      estado.textContent =
+        "Salió " + (indice + 1) + " " + color
+        + (premio
+            ? " · ¡+" + premio + " puntos!"
+            : " · Sin acierto.")
+        + (!restantes ? " Partida terminada." : "");
+
+      girar.disabled = select.disabled = restantes === 0;
+    if (restantes === 0) guardarResultadoPolar("ruleta", puntos);
+
+    }, 2850);
+
+  });
+
+  contenido.querySelector("#mg-ruleta-nueva")
+    .addEventListener("click", ruletaPolar);
+
+}
+
+function prepararCampoPolar(nombre, instrucciones, controles) {
+  parar();
+  titulo.textContent = nombre;
+
+  contenido.innerHTML = `
+    <p class="mg-info">${instrucciones}</p>
+    <div class="mg-marcador">
+      <strong id="mg-nuevo-puntos">0 puntos</strong>
+      <span id="mg-nuevo-dato"></span>
+    </div>
+
+    <canvas class="mg-campo-polar"
+      width="640" height="360"
+      tabindex="0"
+      aria-label="Campo de juego">
+    </canvas>
+
+    <p class="mg-estado" aria-live="polite">
+      Pulsa comenzar.
+    </p>
+
+    <div class="mg-controles">${controles}</div>
+  `;
+
+  const q = s => contenido.querySelector(s);
+  const canvas = q("canvas");
+
+  Object.assign(canvas.style, {
+    width: "100%",
+    maxWidth: "640px",
+    height: "auto",
+    display: "block",
+    margin: "14px auto",
+    borderRadius: "14px",
+    border: "1px solid #8eeaff",
+    touchAction: "none",
+    background: "#092d46"
+  });
+
+  return {
+    q,
+    canvas,
+    ctx: canvas.getContext("2d"),
+    estado: q(".mg-estado"),
+    marcador: q("#mg-nuevo-puntos"),
+    dato: q("#mg-nuevo-dato")
+  };
+}
+
+
+/* ==========================
+   PÁDEL POLAR
+========================== */
+
+function padelPolar() {
+  const {
+    q, canvas, ctx, estado, marcador, dato
+  } = prepararCampoPolar(
+    "🏓 Pádel Polar",
+    "Mueve la pala con el ratón, el dedo o las flechas arriba y abajo. Gana quien llegue a 5 tantos.",
+    `
+      <button class="btn mg-btn" id="mg-inicio">Comenzar</button>
+      <button class="btn mg-btn" id="mg-nueva">Nueva partida</button>
+    `
+  );
+
+  let yo = 0, rival = 0;
+  let y = 180, cpu = 180;
+  let x = 320, b = 180;
+  let vx = 5, vy = 2;
+  let jugando = false;
+
+  const limitar = n => Math.max(43, Math.min(317, n));
+
+  function saque(sentido) {
+    x = 320;
+    b = 180;
+    vx = 5 * sentido;
+    vy = (Math.random() < 0.5 ? -1 : 1)
+      * (1.5 + Math.random() * 2);
+  }
+
+  function pintar() {
+    ctx.fillStyle = "#0d4c68";
+    ctx.fillRect(0, 0, 640, 360);
+
+    ctx.strokeStyle = "#8eeaff";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(12, 12, 616, 336);
+
+    ctx.setLineDash([8, 8]);
+    ctx.beginPath();
+    ctx.moveTo(320, 12);
+    ctx.lineTo(320, 348);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = "#9defff";
+    ctx.fillRect(24, y - 36, 12, 72);
+
+    ctx.fillStyle = "#ff9999";
+    ctx.fillRect(604, cpu - 36, 12, 72);
+
+    ctx.fillStyle = "#fff";
+    ctx.beginPath();
+    ctx.arc(x, b, 8, 0, Math.PI * 2);
+    ctx.fill();
+
+    marcador.textContent = yo * 100 + " puntos";
+    dato.textContent = "Tú " + yo + " – " + rival + " Máquina";
+  }
+
+  function finalizar() {
+    jugando = false;
+    parar();
+
+    estado.textContent =
+      (yo === 5 ? "¡Victoria!" : "Fin del partido.")
+      + " Resultado: " + yo + "–" + rival;
+    guardarResultadoPolar("padel", yo * 100, rival);
+  }
+
+  function moverPala(e) {
+    const r = canvas.getBoundingClientRect();
+    y = limitar((e.clientY - r.top) * 360 / r.height);
+
+    if (!jugando) pintar();
+  }
+
+  canvas.addEventListener("pointermove", moverPala);
+
+  canvas.addEventListener("pointerdown", e => {
+    canvas.setPointerCapture(e.pointerId);
+    moverPala(e);
+  });
+
+  canvas.addEventListener("keydown", e => {
+    if (!["ArrowUp", "ArrowDown"].includes(e.key)) return;
+
+    e.preventDefault();
+    y = limitar(y + (e.key === "ArrowUp" ? -24 : 24));
+
+    if (!jugando) pintar();
+  });
+
+  q("#mg-inicio").onclick = () => {
+    if (jugando) return;
+
+    jugando = true;
+    q("#mg-inicio").disabled = true;
+    canvas.focus({ preventScroll: true });
+
+    estado.textContent = "¡A jugar!";
+    saque(1);
+
+    animacion = setInterval(() => {
+      const objetivo = vx > 0 ? b : 180;
+
+      cpu = limitar(
+        cpu + Math.max(-3.2,
+          Math.min(3.2, (objetivo - cpu) * 0.12))
+      );
+
+      x += vx;
+      b += vy;
+
+      if (b < 8 || b > 352) {
+        b = Math.max(8, Math.min(352, b));
+        vy = -vy;
+      }
+
+      if (vx < 0 && x <= 44 && x >= 24
+          && Math.abs(b - y) <= 44) {
+        x = 44;
+        vx = Math.min(11, Math.abs(vx) + 0.4);
+        vy = (b - y) * 0.13;
+      }
+
+      if (vx > 0 && x >= 596 && x <= 616
+          && Math.abs(b - cpu) <= 44) {
+        x = 596;
+        vx = -Math.min(11, Math.abs(vx) + 0.4);
+        vy = (b - cpu) * 0.12;
+      }
+
+      if (x < 0) {
+        rival++;
+        saque(1);
+      } else if (x > 640) {
+        yo++;
+        saque(-1);
+      }
+
+      pintar();
+
+      if (yo === 5 || rival === 5) finalizar();
+    }, 16);
+  };
+
+  q("#mg-nueva").onclick = padelPolar;
+
+  pintar();
+}
+
+
+/* ==========================
+   PENALTIS POLARES
+========================== */
+
+function penaltisPolares() {
+  const {
+    q, canvas, ctx, estado, marcador, dato
+  } = prepararCampoPolar(
+    "⚽ Penaltis Polares",
+    "Elige la dirección y dispara cuando la barra esté en verde. Un lanzamiento perfecto supera al portero.",
+    `
+      <button class="btn mg-btn" data-direccion="0">← Izquierda</button>
+      <button class="btn mg-btn" data-direccion="1">Centro</button>
+      <button class="btn mg-btn" data-direccion="2">Derecha →</button>
+      <button class="btn mg-btn" id="mg-inicio">Comenzar</button>
+      <button class="btn mg-btn" id="mg-tiro" disabled>Disparar</button>
+      <button class="btn mg-btn" id="mg-nueva">Nueva partida</button>
+    `
+  );
+
+  let goles = 0, tiros = 0;
+  let dir = 1, portero = 1;
+  let potencia = 0, inicio = 0;
+  let jugando = false, ultimo = null;
+
+  const zonas = [165, 320, 475];
+
+  function pintar() {
+    ctx.fillStyle = "#0b4660";
+    ctx.fillRect(0, 0, 640, 360);
+
+    ctx.fillStyle = "#d7f5ff";
+    ctx.fillRect(65, 30, 510, 175);
+
+    ctx.fillStyle = "#123f55";
+    ctx.fillRect(74, 38, 492, 159);
+
+    ctx.strokeStyle = "#b6eaff66";
+    ctx.lineWidth = 1;
+
+    for (let i = 90; i < 565; i += 25) {
+      ctx.beginPath();
+      ctx.moveTo(i, 38);
+      ctx.lineTo(i, 197);
+      ctx.stroke();
+    }
+
+    for (let i = 48; i < 197; i += 20) {
+      ctx.beginPath();
+      ctx.moveTo(74, i);
+      ctx.lineTo(566, i);
+      ctx.stroke();
+    }
+
+    ctx.strokeStyle = "#8eeaff";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(zonas[dir] - 42, 58, 84, 120);
+
+    ctx.font = "60px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("🐧", zonas[portero], 148);
+
+    ctx.font = "34px sans-serif";
+
+    ctx.fillText(
+      "⚽",
+      ultimo === null ? 320 : zonas[ultimo],
+      ultimo === null ? 245 : 92
+    );
+
+    ctx.fillStyle = "#08263d";
+    ctx.fillRect(90, 282, 460, 24);
+
+    ctx.fillStyle = "#38bd89";
+    ctx.fillRect(90 + 460 * 0.65, 282, 460 * 0.25, 24);
+
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(90 + 460 * potencia - 3, 274, 6, 40);
+
+    marcador.textContent = goles * 100 + " puntos";
+    dato.textContent = goles + " goles · " + tiros + "/10 tiros";
+  }
+
+  contenido.querySelectorAll("[data-direccion]").forEach(btn => {
+    btn.onclick = () => {
+      dir = Number(btn.dataset.direccion);
+      pintar();
+    };
+  });
+
+  q("#mg-inicio").onclick = () => {
+    jugando = true;
+    inicio = performance.now();
+
+    q("#mg-inicio").disabled = true;
+    q("#mg-tiro").disabled = false;
+
+    estado.textContent = "¡Apunta y dispara!";
+
+    animacion = setInterval(() => {
+      const fase = ((performance.now() - inicio) % 1800) / 900;
+
+      potencia = fase <= 1 ? fase : 2 - fase;
+      pintar();
+    }, 16);
+  };
+
+  let ultimoTiroPolar = -Infinity;
+
+q("#mg-tiro").onclick = () => {
+    if (!jugando) return;
+
+    const ahora = performance.now();
+
+    if (ahora - ultimoTiroPolar < 800) return;
+
+    ultimoTiroPolar = ahora;
+
+    portero = Math.floor(Math.random() * 3);
+    ultimo = dir;
+    tiros++;
+
+    const perfecta = potencia >= 0.76 && potencia <= 0.84;
+    const buena = potencia >= 0.65 && potencia <= 0.90;
+
+    const gol = perfecta || (buena && portero !== dir);
+
+    if (gol) goles++;
+
+    estado.textContent = gol
+      ? "¡GOOOL! +100 puntos"
+      : buena
+        ? "¡Parada del portero!"
+        : "¡Fuera! Ajusta la potencia.";
+
+    pintar();
+
+    if (tiros === 10) {
+      jugando = false;
+      parar();
+
+      q("#mg-tiro").disabled = true;
+      estado.textContent += " · Final: " + goles + "/10 goles.";
+    guardarResultadoPolar("penaltis", goles * 100);
+    }
+  };
+
+  q("#mg-nueva").onclick = penaltisPolares;
+
+  pintar();
+}
+
+
+/* ==========================
+   SALTO POLAR
+========================== */
+
+function saltoPolar() {
+  const {
+    q, canvas, ctx, estado, marcador, dato
+  } = prepararCampoPolar(
+    "🐧 Salto Polar",
+    "Pulsa saltar, toca el campo o utiliza la barra espaciadora. Esquiva los obstáculos durante 60 segundos.",
+    `
+      <button class="btn mg-btn" id="mg-inicio">Comenzar</button>
+      <button class="btn mg-btn" id="mg-salto" disabled>Saltar ↑</button>
+      <button class="btn mg-btn" id="mg-nueva">Nueva partida</button>
+    `
+  );
+
+  let altura = 0, vy = 0, t = 0;
+  let puntos = 0;
+  let obstaculos = [];
+  let siguiente = 65;
+  let jugando = false;
+
+  function pintar() {
+    ctx.fillStyle = "#185577";
+    ctx.fillRect(0, 0, 640, 360);
+
+    ctx.fillStyle = "#a5e5f5";
+    ctx.beginPath();
+    ctx.moveTo(0, 275);
+    ctx.lineTo(110, 110);
+    ctx.lineTo(220, 275);
+    ctx.lineTo(380, 90);
+    ctx.lineTo(540, 275);
+    ctx.lineTo(640, 170);
+    ctx.lineTo(640, 360);
+    ctx.lineTo(0, 360);
+    ctx.fill();
+
+    ctx.fillStyle = "#e0faff";
+    ctx.fillRect(0, 300, 640, 60);
+
+    ctx.font = "52px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("🐧", 85, 297 - altura);
+
+    obstaculos.forEach(o => {
+      ctx.fillStyle = "#75b9df";
+      ctx.fillRect(o.x, 300 - o.h, o.w, o.h);
+
+      ctx.strokeStyle = "#fff";
+      ctx.strokeRect(o.x, 300 - o.h, o.w, o.h);
+    });
+
+    marcador.textContent = puntos + " puntos";
+    dato.textContent = Math.max(0, 60 - Math.floor(t / 50)) + " s";
+  }
+
+  function saltar() {
+    if (jugando && altura === 0) vy = 13;
+  }
+
+  function finalizar(mensaje) {
+    jugando = false;
+    parar();
+
+    q("#mg-salto").disabled = true;
+    estado.textContent = mensaje + " · " + puntos + " puntos.";
+    guardarResultadoPolar("salto", puntos);
+  }
+
+  canvas.addEventListener("pointerdown", saltar);
+
+  canvas.addEventListener("keydown", e => {
+    if (e.code === "Space" || e.key === "ArrowUp") {
+      e.preventDefault();
+      saltar();
+    }
+  });
+
+  q("#mg-salto").onclick = saltar;
+
+  q("#mg-inicio").onclick = () => {
+    jugando = true;
+
+    q("#mg-inicio").disabled = true;
+    q("#mg-salto").disabled = false;
+
+    canvas.focus({ preventScroll: true });
+
+    estado.textContent = "¡Corre, pingüino!";
+
+    animacion = setInterval(() => {
+      t++;
+
+      altura += vy;
+      vy -= 0.65;
+
+      if (altura <= 0) {
+        altura = 0;
+        vy = 0;
+      }
+
+      const velocidad = 5 + Math.min(5, t / 500);
+
+      if (t >= siguiente) {
+        obstaculos.push({
+          x: 640,
+          w: 26,
+          h: 30 + Math.round(Math.random() * 25),
+          pasado: false
+        });
+
+        siguiente = t + Math.ceil(
+          (310 + Math.random() * 150) / velocidad
+        );
+      }
+
+      for (const o of obstaculos) {
+        o.x -= velocidad;
+
+        if (o.x < 104 && o.x + o.w > 66
+            && altura < o.h - 5) {
+          pintar();
+          finalizar("¡Has chocado!");
+          return;
+        }
+
+        if (!o.pasado && o.x + o.w < 66) {
+          o.pasado = true;
+          puntos += 10;
+        }
+      }
+
+      obstaculos = obstaculos.filter(o => o.x + o.w > 0);
+
+      pintar();
+
+      if (t >= 3000) finalizar("¡Has sobrevivido!");
+    }, 20);
+  };
+
+  q("#mg-nueva").onclick = saltoPolar;
+
+  pintar();
+}
+
+
+  /* ========================================
+     NAVEGACIÓN
+  ======================================== */
+
+  const juegos = {
+
+    tragapinguinos,
+    rompehielos,
+    mayormenor: mayorMenor,
+    carrera: carreraPinguinos,
+    golpeapinguino: golpeaPinguino,
+    ruleta: ruletaPolar,
+    padel: padelPolar,
+    penaltis: penaltisPolares,
+    salto: saltoPolar
+
+  };
+
+  casino.querySelectorAll("[data-juego-polar]")
+    .forEach(boton => {
+
+      boton.addEventListener("click", () => {
+
+        const juego = juegos[boton.dataset.juegoPolar];
+
+        if (!juego) return;
+
+        const apuestas =
+          document.getElementById("apuestasPolarPanel");
+
+        if (apuestas) apuestas.hidden = true;
+
+        portada.style.display = "none";
+
+        panel.hidden = false;
+
+        juego();
+        cargarEstadisticasPolar(boton.dataset.juegoPolar);
+
+        window.scrollTo({
+          top: 0,
+          behavior: "smooth"
+        });
+
+      });
+
+    });
+
+  panel.querySelector("#mg-volver")
+    .addEventListener("click", cerrar);
+
+  onAuthStateChanged(auth, cerrar);
+
+})();
+
 
 
 
